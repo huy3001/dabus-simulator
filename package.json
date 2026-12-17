@@ -1,0 +1,26 @@
+{
+  "name": "dabus-simulator",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Single-process Dabus API simulator + pg-boss worker + admin dashboard",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @dabus-simulator/web",
+    "build": "npm run build --workspaces --if-present",
+    "start": "npm run start -w @dabus-simulator/web",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "db:push": "npm run db:push -w @dabus-simulator/db",
+    "db:generate": "npm run db:generate -w @dabus-simulator/db",
+    "db:seed": "npm run db:seed -w @dabus-simulator/db"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "~5.9.3"
+  }
+}

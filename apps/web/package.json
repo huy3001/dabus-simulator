@@ -1,0 +1,28 @@
+{
+  "name": "@dabus-simulator/web",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev -H 127.0.0.1 -p 4000",
+    "build": "next build",
+    "start": "next start -H 127.0.0.1 -p 4000",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@dabus-simulator/db": "*",
+    "@dabus-simulator/shared": "*",
+    "@dabus-simulator/worker": "*",
+    "drizzle-orm": "^0.45.0",
+    "next": "^16.0.0",
+    "pg": "^8.16.0",
+    "pg-boss": "^12.0.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.1.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "tailwindcss": "^4.1.0"
+  }
+}

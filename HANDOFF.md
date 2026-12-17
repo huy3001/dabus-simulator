@@ -1,0 +1,121 @@
+# Multi-Agent Handoff Ledger (`dabus-simulator`)
+
+## 1. Current Status
+* **Active Phase:** `COMPLETE`
+* **Backend Status:** `READY FOR FRONTEND (MAI Code 2)` → consumed; verified against live PostgreSQL + `pg-boss` (see §5)
+* **Frontend Status:** `COMPLETE`
+* **Current Owner:** `None (all phases done)`
+* **Previous Owner:** `MAI Code 2 (Frontend Engineer)` ← `Claude Sonnet 5.5 (Architect & Backend Engineer)`
+* **Target Runtime:** Single-process Next.js Standalone + Drizzle ORM + `pg-boss` (`http://127.0.0.1:4000`)
+
+---
+
+## 2. Agent Task Checklist
+
+### Phase 1: Architect & Backend (`Claude Sonnet 5.5`)
+- [x] Initialize monorepo workspaces (`packages/shared`, `packages/db`, `packages/worker`, `apps/web`)
+- [x] Configure `docker-compose.yml` (`postgres:16-alpine` + `web` bound to `127.0.0.1:4000:4000`) and `Dockerfile`
+- [x] Define Drizzle ORM schema (`packages/db/src/schema.ts`) and seed script (`packages/db/src/seed.ts`)
+- [x] Implement `pg-boss` singleton & recurring cron workers (`packages/worker` + `apps/web/src/instrumentation.ts`)
+- [x] Implement Dabus OpenAPI routes (`/oauth2/token` & `/v1/commercetools/[systemCode]/...`)
+- [x] Implement Admin Dashboard API routes (`/api/admin/overview`, `/api/admin/jobs`, `/api/admin/jobs/[jobName]/run`, `/api/admin/entities/[entityType]`)
+- [x] Export all DTOs in `packages/shared/src/types.ts` and document below
+
+### Phase 2: Frontend Dashboard (`MAI Code 2`)
+- [x] Build Top Status Header & Entity Count KPI Cards (`apps/web/src/app/(dashboard)/page.tsx` → `components/Dashboard.tsx`, `StatusHeader.tsx`, `KpiCards.tsx`)
+- [x] Build `pg-boss` Scheduled Cron Jobs table with `"Run Now"` trigger buttons (`SchedulesTable.tsx`)
+- [x] Build Recent `dabus_job_runs` Execution History table (`JobRunsTable.tsx`)
+- [x] Build Persisted Entity Inspector tabs (`EntityInspector.tsx`)
+- [x] Verify `npm run typecheck` and `npm run build` pass cleanly
+
+---
+
+## 3. Finalized Backend API Contracts (Updated by Claude Sonnet 5.5)
+
+### Shared DTOs (`packages/shared/src/types.ts`)
+Client components should import types from `@dabus-simulator/shared/types` (no Zod in the client bundle).
+
+* Constants: `ENTITY_TYPES`, `JOB_NAMES`, `JOB_DEFINITIONS`
+* `EntityType` (`'orders' | 'products' | 'inventory' | 'categories' | 'customers' | 'companies' | 'shipments'`), `JobName`, `JobRunStatus` (`'RUNNING' | 'SUCCESS' | 'FAILED'`)
+* `AdminOverviewResponse` — `{ baseUrl, generatedAt, health: HealthStatusDto, counts: EntityCounts, schedules: ScheduledCronJobDto[], recentJobRuns: DabusJobRunDto[] }`
+* `AdminJobsResponse` — `{ schedules: ScheduledCronJobDto[]; runs: DabusJobRunDto[] }`
+* `DabusJobRunDto` — `{ id, jobName, entityType, status, recordsProcessed, startedAt, finishedAt | null, errorMessage | null }` (ISO strings)
+* `ScheduledCronJobDto` — `{ jobName, entityType, cron, description, timezone, nextRunAt | null, lastRunAt | null, registered }`
+* `HealthStatusDto` — `{ database: 'up'|'down', pgBoss: 'up'|'down', message? }`
+* `EntityCounts` — `Record<EntityType, number>`
+* `RunJobResponse` — `{ queued: boolean; jobId: string | null }`
+* `EntityListResponse<T>` — `{ entityType, items: T[], total, page, pageSize }`
+* `EntityRowDtoMap` — per-entity row DTOs (`OrderRowDto`, `ProductRowDto`, `InventoryItemRowDto`, `CategoryRowDto`, `CustomerRowDto`, `CompanyRowDto`, `ShipmentRowDto`); camelCase, ISO timestamps
+* `ApiErrorResponse` — `{ error: string; message?: string }` (returned with 4xx/5xx)
+* Dabus wire DTOs (snake_case): `DabusProduct`, `DabusOrder`, `DabusCategory`, `DabusCustomer`, `DabusCompany`, `DabusInventorySourceItem`, `DabusShipment`, `DabusDeltaQuery`, `OAuthTokenResponse`
+
+### Admin Endpoints (Consumed by MAI Code 2)
+
+| Method | Path | Request / Query | Response DTO |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/admin/overview` | — | `AdminOverviewResponse` (`503 ApiErrorResponse` if DB is down) |
+| `GET` | `/api/admin/jobs` | `?limit=50` (max 200) | `AdminJobsResponse` |
+| `POST` | `/api/admin/jobs/[jobName]/run` | — | `RunJobResponse` (`404` unknown job, `503` enqueue failure) |
+| `GET` | `/api/admin/entities/[entityType]` | `?page=1&pageSize=20` (max 100) | `EntityListResponse<EntityRowDtoMap[T]>` (`404` unknown type) |
+
+Notes:
+* `POST .../run` only **enqueues** the job; the run row appears in `dabus_job_runs` within ~2–5 seconds (`RUNNING` → `SUCCESS`/`FAILED`). Re-fetch `/api/admin/overview` or `/api/admin/jobs` after a short delay.
+* Entity lists are ordered by `updatedAt` descending.
+
+### Dabus OpenAPI Simulator Endpoints (Consumed by commercetools Connect)
+
+Public paths are rewritten (`next.config.ts`) to `/api/oauth2/token` and `/api/dabus/[systemCode]/...`. `systemCode` is accepted but ignored (single tenant). Any bearer token is accepted.
+Search endpoints accept `delta[updatedFrom]`, `delta[updatedTo]`, `delta[pageNumber]`, `delta[pageSize]` (max 100, default 100). Every document carries snake_case keys plus camelCase aliases (`updated_at` + `updatedAt`).
+
+| Method | Path | Purpose |
+| :--- | :--- | :--- |
+| `POST` | `/oauth2/token` | Cognito `client_credentials` token mock → `{ access_token: "dabus-sim-jwt-token", token_type: "Bearer", expires_in: 3600 }` |
+| `GET` | `/v1/commercetools/[systemCode]/products` | → `{ products: [...] }` |
+| `GET` | `/v1/commercetools/[systemCode]/inventory-source/items` | → `{ inventorySourceItems: [...], inventory_source_items: [...] }` |
+| `GET` | `/v1/commercetools/[systemCode]/orders` | → `{ orders: [...] }` (also `?order_origin=&status=`) |
+| `GET` | `/v1/commercetools/[systemCode]/shipments` | → `{ shipments: [...] }` |
+| `GET` | `/v1/commercetools/[systemCode]/categories` \| `companies` \| `customers` | → `{ categories \| companies \| customers: [...] }` |
+| `POST` | `/v1/commercetools/[systemCode]/order` \| `product` \| `category` \| `company` \| `customer` | Upsert (create or replace) — returns the document |
+| `GET / PUT` | `/order/[orderNumber]` \| `/product/[sku]` \| `/category/[name]` \| `/company/[name]` \| `/customer/[email]` | Fetch / partial update (`404` if missing; PUT merges the body over the stored document) |
+| `POST` | `/v1/commercetools/[systemCode]/inventory-source/[sourceCode]/item` | Inventory entry upsert |
+| `POST` | `/v1/commercetools/[systemCode]/inventory-source/[sourceCode]/items` | Bulk upsert (`{ inventory_source_items: [...] }`) |
+
+Errors: `{ error, message }` with `400` (validation), `404`, `500`.
+
+### Runtime behaviour (backend)
+* `apps/web/src/instrumentation.ts` (`NEXT_RUNTIME === 'nodejs'`): runs `bootstrapDatabase()` (creates schema from `packages/db/drizzle` if `dabus_orders` is missing, seeds if empty), then `startBoss()` which stores the instance on `globalThis.__pgBoss`.
+* Cron schedules: `inventory-stock-sync` `*/15 * * * *`, `product-master-sync` `0 * * * *`, `order-sync` `*/30 * * * *`, `shipment-sync` `*/30 * * * *`. Each run bumps `updated_at` on its entity table and records a `dabus_job_runs` row.
+* Seed data: SKU `j234-wx-2015`, source `default-warehouse`, `ORDER-1001`, shipment `TRK-98765`, 4 initial `SUCCESS` job runs.
+
+### Files outside the strict ownership lists (logged per the handoff rule)
+* `apps/web/src/lib/**` (Dabus router/resources and admin query helpers) — backend-owned, server-only; frontend must not import it.
+* `apps/web/src/app/layout.tsx`, `apps/web/src/app/globals.css`, `apps/web/postcss.config.mjs`, `apps/web/tsconfig.json` — created by Claude to make the app buildable; MAI Code 2 may edit `layout.tsx` / `globals.css`.
+* Root `package.json`, `tsconfig.base.json`, `.gitignore`, `.dockerignore`, `.env.example` — workspace scaffolding.
+* Host Postgres port is **5440** (`127.0.0.1:5440 -> 5432`) because 5432–5434 are commonly occupied locally. Inside compose the DB is `postgres:5432`.
+
+### Blocked / Requested Backend Changes
+*(MAI Code 2: list any needed API changes here instead of editing `apps/web/src/app/api/**`.)*
+* None.
+
+---
+
+## 4. Handoff Notes & Verification Log
+* **Entry 1 (Initial Setup):** Governance files and handoff ledger initialized.
+* **Entry 2 (Backend complete):** Claude Sonnet 5.5 finished Phase 1. Status → `READY FOR FRONTEND (MAI Code 2)`.
+* **Entry 3 (Frontend complete):** Dashboard implemented in `apps/web/src/components/**` + `(dashboard)/page.tsx`; client code imports types only from `@dabus-simulator/shared/types` and talks to `/api/admin/*`. No backend change requests. Status → `COMPLETE`.
+* **Entry 4 (Frontend re-check by MAI Code 2):** Audited Phase 2 against `frontend.instructions.md`, confirmed no frontend imports from DB/worker/Drizzle/`pg-boss`, and re-ran the web workspace typecheck/build. Live dashboard + all four schedules are healthy; `Run Now` was verified end to end with `product-master-sync` → `SUCCESS`.
+
+## 5. Verification & Build Status
+
+| Check | Result |
+| :--- | :--- |
+| `docker compose up -d postgres` | PASS (healthy on `127.0.0.1:5440`) |
+| `npm run db:push` | PASS |
+| `npm run db:seed` | PASS (idempotent) |
+| `npm run typecheck` (all workspaces) | PASS |
+| `npm run build` | PASS (`output: 'standalone'`) |
+| Standalone server smoke test (`node apps/web/.next/standalone/apps/web/server.js`) | PASS — token, all list/CRUD routes, delta filter, admin overview, manual `order-sync` run → `SUCCESS` row |
+| `docker compose up -d --build` (full stack, clean volume) | PASS — first boot logged `migrated=true, seeded=true`, `pg-boss` started; `http://127.0.0.1:4000` serves dashboard + API |
+| Dashboard in browser | PASS — KPIs, 4 schedules, job history, entity tabs; **Run Now** queued `order-sync` and showed toast |
+| MAI Code 2 Phase 2 re-check (`cd apps/web && npm run typecheck && npm run build`) | PASS |
+| Live Phase 2 API flow re-check | PASS — overview reported PostgreSQL/pg-boss up and 4 schedules; `POST /api/admin/jobs/product-master-sync/run` produced `SUCCESS` with 3 records |

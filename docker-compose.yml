@@ -1,0 +1,36 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: dabus
+      POSTGRES_PASSWORD: dabus
+      POSTGRES_DB: dabus
+    ports:
+      - '127.0.0.1:5440:5432'
+    volumes:
+      - dabus_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U dabus -d dabus']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # Single process: Next.js web + Dabus API + pg-boss worker (booted via instrumentation.ts)
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://dabus:dabus@postgres:5432/dabus
+      PORT: '4000'
+      HOSTNAME: 0.0.0.0
+    ports:
+      - '127.0.0.1:4000:4000'
+
+volumes:
+  dabus_pgdata:
