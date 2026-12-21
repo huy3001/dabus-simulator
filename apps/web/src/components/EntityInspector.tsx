@@ -12,6 +12,8 @@ const TAB_LABELS: Record<EntityType, string> = {
   orders: 'Orders',
   products: 'Products',
   inventory: 'Inventory',
+  attributes: 'Attributes',
+  'inventory-sources': 'Inventory Sources',
   categories: 'Categories',
   customers: 'Customers',
   companies: 'Companies',
@@ -23,6 +25,8 @@ const COLUMNS: Record<EntityType, string[]> = {
   orders: ['orderNumber', 'orderOrigin', 'status', 'total', 'currency', 'contactEmail', 'updatedAt'],
   products: ['sku', 'name', 'price', 'currency', 'status', 'updatedAt'],
   inventory: ['sku', 'sourceCode', 'quantity', 'status', 'updatedAt'],
+  attributes: ['code', 'label', 'type', 'options', 'updatedAt'],
+  'inventory-sources': ['code', 'name', 'email', 'contactName', 'countryId', 'city', 'updatedAt'],
   categories: ['code', 'name', 'parentCode', 'position', 'updatedAt'],
   customers: ['email', 'firstName', 'lastName', 'identifier', 'updatedAt'],
   companies: ['name', 'identifier', 'email', 'country', 'updatedAt'],
@@ -34,6 +38,7 @@ const headerOf = (key: string) => key.replace(/([A-Z])/g, ' $1').replace(/^./, (
 function cell(key: string, value: unknown): string {
   if (value === null || value === undefined || value === '') return '—';
   if (key.endsWith('At') && typeof value === 'string') return formatDateTime(value);
+  if (typeof value === 'object') return JSON.stringify(value);
   return String(value);
 }
 

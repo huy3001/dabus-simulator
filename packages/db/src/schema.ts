@@ -68,6 +68,41 @@ export const dabusInventoryItems = pgTable(
   ],
 );
 
+export const dabusAttributes = pgTable(
+  'dabus_attributes',
+  {
+    id: id(),
+    code: text('code').notNull().unique(),
+    label: text('label').notNull(),
+    type: text('type').notNull(),
+    optionsJson: jsonb('options_json').$type<Array<Record<string, unknown>>>().notNull().default([]),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index('dabus_attributes_updated_at_idx').on(t.updatedAt)],
+);
+
+export const dabusInventorySources = pgTable(
+  'dabus_inventory_sources',
+  {
+    id: id(),
+    code: text('code').notNull().unique(),
+    name: text('name'),
+    description: text('description'),
+    email: text('email'),
+    contactName: text('contact_name'),
+    countryId: text('country_id'),
+    regionCode: text('region_code'),
+    city: text('city'),
+    street: text('street'),
+    postcode: text('postcode'),
+    phone: text('phone'),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index('dabus_inventory_sources_updated_at_idx').on(t.updatedAt)],
+);
+
 export const dabusCategories = pgTable(
   'dabus_categories',
   {
@@ -138,6 +173,8 @@ export const dabusJobRuns = pgTable(
 export type DabusOrderRow = typeof dabusOrders.$inferSelect;
 export type DabusProductRow = typeof dabusProducts.$inferSelect;
 export type DabusInventoryItemRow = typeof dabusInventoryItems.$inferSelect;
+export type DabusAttributeRow = typeof dabusAttributes.$inferSelect;
+export type DabusInventorySourceRow = typeof dabusInventorySources.$inferSelect;
 export type DabusCategoryRow = typeof dabusCategories.$inferSelect;
 export type DabusCustomerRow = typeof dabusCustomers.$inferSelect;
 export type DabusCompanyRow = typeof dabusCompanies.$inferSelect;

@@ -1,9 +1,11 @@
 import type { Database } from './client';
 import {
   dabusCategories,
+  dabusAttributes,
   dabusCompanies,
   dabusCustomers,
   dabusInventoryItems,
+  dabusInventorySources,
   dabusJobRuns,
   dabusOrders,
   dabusProducts,
@@ -14,6 +16,32 @@ const minutesAgo = (m: number) => new Date(Date.now() - m * 60_000);
 
 /** Idempotent: every insert is `ON CONFLICT DO NOTHING` (job runs are only added when none exist). */
 export async function seedDatabase(db: Database): Promise<void> {
+  await db
+    .insert(dabusAttributes)
+    .values({
+      code: 'material',
+      label: 'Material',
+      type: 'select',
+      optionsJson: [
+        { label: 'Recycled polyester', value: 'recycled-polyester' },
+        { label: 'Cotton', value: 'cotton' },
+      ],
+    })
+    .onConflictDoNothing();
+
+  await db
+    .insert(dabusInventorySources)
+    .values({
+      code: 'default-warehouse',
+      name: 'Default Warehouse',
+      description: 'Primary simulator inventory source',
+      email: 'warehouse@example.test',
+      contactName: 'Warehouse Team',
+      countryId: 'NL',
+      city: 'Amsterdam',
+    })
+    .onConflictDoNothing();
+
   await db
     .insert(dabusCategories)
     .values([
@@ -126,26 +154,29 @@ export async function seedDatabase(db: Database): Promise<void> {
     })
     .onConflictDoNothing();
 
-  const existingRuns = await db.select({ id: dabusJobRuns.id }).from(dabusJobRuns).limit(1);
-  if (existingRuns.length === 0) {
-    const run = (
-      jobName: string,
-      entityType: string,
-      recordsProcessed: number,
-      startedMinutesAgo: number,
-    ) => ({
+  const expectedRuns = [
+    ['order-sync', 'orders', 1],
+    ['category-sync', 'categories', 3],
+    ['company-sync', 'companies', 1],
+    ['customer-sync', 'customers', 1],
+    ['product-master-sync', 'products', 3],
+    ['attribute-sync', 'attributes', 1],
+    ['inventory-source-sync', 'inventory-sources', 1],
+    ['inventory-stock-sync', 'inventory', 3],
+  ] as const;
+  const existingRuns = await db
+    .select({ jobName: dabusJobRuns.jobName })
+    .from(dabusJobRuns);
+  const existingJobNames = new Set(existingRuns.map((run) => run.jobName));
+  const missingRuns = expectedRuns
+    .map(([jobName, entityType, recordsProcessed], index) => ({
       jobName,
       entityType,
-      status: 'SUCCESS',
       recordsProcessed,
-      startedAt: minutesAgo(startedMinutesAgo),
-      finishedAt: new Date(minutesAgo(startedMinutesAgo).getTime() + 1_500),
-    });
-    await db.insert(dabusJobRuns).values([
-      run('inventory-stock-sync', 'inventory', 3, 5),
-      run('product-master-sync', 'products', 3, 10),
-      run('order-sync', 'orders', 1, 15),
-      run('shipment-sync', 'shipments', 1, 20),
-    ]);
-  }
+      status: 'SUCCESS',
+      startedAt: minutesAgo(5 + index * 5),
+      finishedAt: minutesAgo(5 + index * 5 - 0.025),
+    }))
+    .filter((run) => !existingJobNames.has(run.jobName));
+  if (missingRuns.length > 0) await db.insert(dabusJobRuns).values(missingRuns);
 }

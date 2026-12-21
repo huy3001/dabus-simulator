@@ -10,14 +10,18 @@ import {
   withCamelAliases,
 } from './http';
 import {
+  attributes,
   categories,
   companies,
   customers,
+  getInventoryItem,
+  inventorySources,
   orders,
   products,
   saveInventoryItem,
   searchInventoryItems,
   searchShipments,
+  updateInventoryItem,
   type Doc,
   type Resource,
 } from './resources';
@@ -35,6 +39,7 @@ const RESOURCES: ResourceRoute[] = [
   { plural: 'categories', singular: 'category', label: 'category', resource: categories },
   { plural: 'companies', singular: 'company', label: 'company', resource: companies },
   { plural: 'customers', singular: 'customer', label: 'customer', resource: customers },
+  { plural: 'attributes', singular: 'attribute', label: 'attribute', resource: attributes },
 ];
 
 const out = (doc: Doc) => withCamelAliases(doc);
@@ -58,11 +63,43 @@ async function dispatch(req: Request, segments: string[]): Promise<NextResponse>
     if (second && third === 'item' && segments.length === 3 && method === 'POST') {
       return json(out(await saveInventoryItem(second, await readJsonBody(req))));
     }
+    if (
+      second &&
+      third === 'item' &&
+      segments.length === 4 &&
+      (method === 'GET' || method === 'PUT')
+    ) {
+      const sku = segments[3]!;
+      const item =
+        method === 'GET'
+          ? await getInventoryItem(second, sku)
+          : await updateInventoryItem(second, sku, await readJsonBody(req));
+      if (!item) throw notFound('inventory source item');
+      return json(out(item));
+    }
     if (second && third === 'items' && segments.length === 3 && method === 'POST') {
       const { inventory_source_items } = inventorySourceItemsSchema.parse(await readJsonBody(req));
       const saved: Doc[] = [];
       for (const item of inventory_source_items) saved.push(out(await saveInventoryItem(second, item)));
       return json({ inventorySourceItems: saved, inventory_source_items: saved });
+    }
+  }
+
+  if (head === 'inventory-sources' && segments.length === 1 && method === 'GET') {
+    const items = (await inventorySources.search(parseDelta(params), params)).map(out);
+    return json({ inventorySources: items, inventory_sources: items });
+  }
+  if (head === 'inventory-source' && method === 'POST' && segments.length === 1) {
+    return json(out(await inventorySources.create(await readJsonBody(req))));
+  }
+  if (head === 'inventory-source' && second && segments.length === 2) {
+    if (method === 'GET' || method === 'PUT') {
+      const item =
+        method === 'GET'
+          ? await inventorySources.get(second)
+          : await inventorySources.update(second, await readJsonBody(req));
+      if (!item) throw notFound('inventory source');
+      return json(out(item));
     }
   }
 

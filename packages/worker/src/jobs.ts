@@ -1,10 +1,14 @@
 import { eq, sql } from 'drizzle-orm';
 import {
+  dabusAttributes,
+  dabusCategories,
+  dabusCompanies,
+  dabusCustomers,
   dabusInventoryItems,
+  dabusInventorySources,
   dabusJobRuns,
   dabusOrders,
   dabusProducts,
-  dabusShipments,
   getDb,
 } from '@dabus-simulator/db';
 import { JOB_DEFINITIONS, type JobName } from '@dabus-simulator/shared';
@@ -39,12 +43,28 @@ function touchers(): Record<JobName, Touch> {
           .set({ updatedAt: sql`now()` })
           .returning({ id: dabusOrders.id })
       ).length,
-    'shipment-sync': async () =>
+    'category-sync': async () =>
       (
         await db
-          .update(dabusShipments)
+          .update(dabusCategories)
           .set({ updatedAt: sql`now()` })
-          .returning({ id: dabusShipments.id })
+          .returning({ id: dabusCategories.id })
+      ).length,
+    'company-sync': async () =>
+      (await db.update(dabusCompanies).set({ updatedAt: sql`now()` }).returning({ id: dabusCompanies.id }))
+        .length,
+    'customer-sync': async () =>
+      (await db.update(dabusCustomers).set({ updatedAt: sql`now()` }).returning({ id: dabusCustomers.id }))
+        .length,
+    'attribute-sync': async () =>
+      (await db.update(dabusAttributes).set({ updatedAt: sql`now()` }).returning({ id: dabusAttributes.id }))
+        .length,
+    'inventory-source-sync': async () =>
+      (
+        await db
+          .update(dabusInventorySources)
+          .set({ updatedAt: sql`now()` })
+          .returning({ id: dabusInventorySources.id })
       ).length,
   };
 }

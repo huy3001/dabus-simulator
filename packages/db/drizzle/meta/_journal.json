@@ -8,6 +8,13 @@
       "when": 1797318945286,
       "tag": "0000_abandoned_gabe_jones",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797823194987,
+      "tag": "0001_spooky_gressill",
+      "breakpoints": true
     }
   ]
 }

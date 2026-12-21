@@ -3,7 +3,7 @@ import path from 'node:path';
 import { sql } from 'drizzle-orm';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { getDb } from './client';
-import { dabusProducts, dabusJobRuns } from './schema';
+import { dabusAttributes, dabusInventorySources, dabusProducts, dabusJobRuns } from './schema';
 import { seedDatabase } from './seed-data';
 
 function resolveMigrationsFolder(): string {
@@ -20,9 +20,49 @@ function resolveMigrationsFolder(): string {
   return found;
 }
 
+async function createPushManagedTables(db: ReturnType<typeof getDb>): Promise<void> {
+  await db.execute(sql`
+    create table if not exists dabus_attributes (
+      id integer primary key generated always as identity,
+      code text not null unique,
+      label text not null,
+      type text not null,
+      options_json jsonb default '[]'::jsonb not null,
+      created_at timestamp with time zone default now() not null,
+      updated_at timestamp with time zone default now() not null
+    )
+  `);
+  await db.execute(sql`
+    create index if not exists dabus_attributes_updated_at_idx
+    on dabus_attributes (updated_at)
+  `);
+  await db.execute(sql`
+    create table if not exists dabus_inventory_sources (
+      id integer primary key generated always as identity,
+      code text not null unique,
+      name text,
+      description text,
+      email text,
+      contact_name text,
+      country_id text,
+      region_code text,
+      city text,
+      street text,
+      postcode text,
+      phone text,
+      created_at timestamp with time zone default now() not null,
+      updated_at timestamp with time zone default now() not null
+    )
+  `);
+  await db.execute(sql`
+    create index if not exists dabus_inventory_sources_updated_at_idx
+    on dabus_inventory_sources (updated_at)
+  `);
+}
+
 /**
- * Creates the schema on first boot (skipped when `db:push` already created it),
- * then seeds starter data if the simulator database is empty.
+ * Creates the schema on first boot, upgrades migration- and push-managed databases,
+ * then idempotently adds starter data.
  */
 export async function bootstrapDatabase(): Promise<{ migrated: boolean; seeded: boolean }> {
   const db = getDb();
@@ -30,10 +70,22 @@ export async function bootstrapDatabase(): Promise<{ migrated: boolean; seeded: 
   const existing = await db.execute<{ present: string | null }>(
     sql`select to_regclass('public.dabus_orders') as present`,
   );
-  let migrated = false;
-  if (!existing.rows[0]?.present) {
+  const migrationState = await db.execute<{ present: string | null }>(
+    sql`select to_regclass('drizzle.__drizzle_migrations') as present`,
+  );
+  const freshDatabase = !existing.rows[0]?.present;
+  const usesMigrations = Boolean(migrationState.rows[0]?.present);
+  let migrated = freshDatabase;
+  if (freshDatabase || usesMigrations) {
     await migrate(db, { migrationsFolder: resolveMigrationsFolder() });
-    migrated = true;
+  } else {
+    const [attributeTable] = (
+      await db.execute<{ present: string | null }>(
+        sql`select to_regclass('public.dabus_attributes') as present`,
+      )
+    ).rows;
+    migrated = !attributeTable?.present;
+    await createPushManagedTables(db);
   }
 
   const [{ count: products } = { count: 0 }] = await db
@@ -42,11 +94,14 @@ export async function bootstrapDatabase(): Promise<{ migrated: boolean; seeded: 
   const [{ count: runs } = { count: 0 }] = await db
     .select({ count: sql<number>`count(*)::int` })
     .from(dabusJobRuns);
+  const [{ count: attributes } = { count: 0 }] = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(dabusAttributes);
+  const [{ count: inventorySources } = { count: 0 }] = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(dabusInventorySources);
 
-  let seeded = false;
-  if (products === 0 && runs === 0) {
-    await seedDatabase(db);
-    seeded = true;
-  }
+  const seeded = (products === 0 && runs === 0) || attributes === 0 || inventorySources === 0;
+  await seedDatabase(db);
   return { migrated, seeded };
 }

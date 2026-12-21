@@ -1,27 +1,33 @@
 import { and, asc, eq, gte, lte, or, sql, type SQL } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import {
+  dabusAttributes,
   dabusCategories,
   dabusCompanies,
   dabusCustomers,
   dabusInventoryItems,
+  dabusInventorySources,
   dabusOrders,
   dabusProducts,
   dabusShipments,
   getDb,
+  type DabusAttributeRow,
   type DabusCategoryRow,
   type DabusCompanyRow,
   type DabusCustomerRow,
   type DabusInventoryItemRow,
+  type DabusInventorySourceRow,
   type DabusOrderRow,
   type DabusProductRow,
   type DabusShipmentRow,
 } from '@dabus-simulator/db';
 import {
+  attributeSchema,
   categorySchema,
   companySchema,
   customerSchema,
   inventorySourceItemSchema,
+  inventorySourceSchema,
   orderSchema,
   productSchema,
 } from '@dabus-simulator/shared';
@@ -341,6 +347,131 @@ export const customers: Resource = {
   },
 };
 
+// --- Attributes ------------------------------------------------------------
+
+const toAttribute = (r: DabusAttributeRow): Doc => ({
+  code: r.code,
+  label: r.label,
+  type: r.type,
+  options: r.optionsJson,
+  ...timestamps(r),
+});
+
+async function saveAttribute(raw: unknown): Promise<Doc> {
+  const { code, label, type, options } = attributeSchema.parse(raw);
+  const values = { code, label, type, optionsJson: options };
+  const [row] = await getDb()
+    .insert(dabusAttributes)
+    .values(values)
+    .onConflictDoUpdate({ target: dabusAttributes.code, set: { ...values, updatedAt: sql`now()` } })
+    .returning();
+  return toAttribute(row!);
+}
+
+export const attributes: Resource = {
+  async search(d) {
+    const rows = await getDb()
+      .select()
+      .from(dabusAttributes)
+      .where(deltaWhere(dabusAttributes.updatedAt, d))
+      .orderBy(asc(dabusAttributes.updatedAt), asc(dabusAttributes.id))
+      .limit(d.pageSize)
+      .offset(offsetOf(d));
+    return rows.map(toAttribute);
+  },
+  async get(code) {
+    const [row] = await getDb().select().from(dabusAttributes).where(eq(dabusAttributes.code, code));
+    return row ? toAttribute(row) : null;
+  },
+  create: saveAttribute,
+  async update(code, body) {
+    const existing = await attributes.get(code);
+    return existing ? saveAttribute({ ...existing, ...(body as Doc), code }) : null;
+  },
+};
+
+// --- Inventory sources -----------------------------------------------------
+
+const toInventorySource = (r: DabusInventorySourceRow): Doc => ({
+  ...compact({
+    code: r.code,
+    name: r.name,
+    description: r.description,
+    email: r.email,
+    contact_name: r.contactName,
+    country_id: r.countryId,
+    region_code: r.regionCode,
+    city: r.city,
+    street: r.street,
+    postcode: r.postcode,
+    phone: r.phone,
+  }),
+  ...timestamps(r),
+});
+
+async function saveInventorySource(raw: unknown): Promise<Doc> {
+  const {
+    code,
+    name,
+    description,
+    email,
+    contact_name,
+    country_id,
+    region_code,
+    city,
+    street,
+    postcode,
+    phone,
+  } = inventorySourceSchema.parse(raw);
+  const values = {
+    code,
+    name: name ?? null,
+    description: description ?? null,
+    email: email ?? null,
+    contactName: contact_name ?? null,
+    countryId: country_id ?? null,
+    regionCode: region_code ?? null,
+    city: city ?? null,
+    street: street ?? null,
+    postcode: postcode ?? null,
+    phone: phone ?? null,
+  };
+  const [row] = await getDb()
+    .insert(dabusInventorySources)
+    .values(values)
+    .onConflictDoUpdate({
+      target: dabusInventorySources.code,
+      set: { ...values, updatedAt: sql`now()` },
+    })
+    .returning();
+  return toInventorySource(row!);
+}
+
+export const inventorySources: Resource = {
+  async search(d) {
+    const rows = await getDb()
+      .select()
+      .from(dabusInventorySources)
+      .where(deltaWhere(dabusInventorySources.updatedAt, d))
+      .orderBy(asc(dabusInventorySources.updatedAt), asc(dabusInventorySources.id))
+      .limit(d.pageSize)
+      .offset(offsetOf(d));
+    return rows.map(toInventorySource);
+  },
+  async get(code) {
+    const [row] = await getDb()
+      .select()
+      .from(dabusInventorySources)
+      .where(eq(dabusInventorySources.code, code));
+    return row ? toInventorySource(row) : null;
+  },
+  create: saveInventorySource,
+  async update(code, body) {
+    const existing = await inventorySources.get(code);
+    return existing ? saveInventorySource({ ...existing, ...(body as Doc), code }) : null;
+  },
+};
+
 // --- Inventory source items -----------------------------------------------
 
 const toInventoryItem = (r: DabusInventoryItemRow): Doc => ({
@@ -371,6 +502,25 @@ export async function saveInventoryItem(sourceCode: string, raw: unknown): Promi
     })
     .returning();
   return toInventoryItem(row!);
+}
+
+export async function getInventoryItem(sourceCode: string, sku: string): Promise<Doc | null> {
+  const [row] = await getDb()
+    .select()
+    .from(dabusInventoryItems)
+    .where(and(eq(dabusInventoryItems.sourceCode, sourceCode), eq(dabusInventoryItems.sku, sku)));
+  return row ? toInventoryItem(row) : null;
+}
+
+export async function updateInventoryItem(
+  sourceCode: string,
+  sku: string,
+  raw: unknown,
+): Promise<Doc | null> {
+  const existing = await getInventoryItem(sourceCode, sku);
+  return existing
+    ? saveInventoryItem(sourceCode, { ...existing, ...(raw as Doc), sku, source_code: sourceCode })
+    : null;
 }
 
 export async function searchInventoryItems(d: Delta): Promise<Doc[]> {

@@ -28,6 +28,12 @@
 - [x] Build Persisted Entity Inspector tabs (`EntityInspector.tsx`)
 - [x] Verify `npm run typecheck` and `npm run build` pass cleanly
 
+### Phase 3: Eight-Domain Expansion (Completed)
+- [x] Add persisted `attributes` and `inventory-sources` schemas, migration, starter rows, and job-run seeds
+- [x] Add Dabus search/upsert routes for attributes and inventory sources, plus inventory item PUT
+- [x] Register and implement all eight requested `pg-boss` jobs
+- [x] Extend admin counts/entity inspector contracts and UI for the two new domains
+
 ---
 
 ## 3. Finalized Backend API Contracts (Updated by Claude Sonnet 5.5)
@@ -36,16 +42,17 @@
 Client components should import types from `@dabus-simulator/shared/types` (no Zod in the client bundle).
 
 * Constants: `ENTITY_TYPES`, `JOB_NAMES`, `JOB_DEFINITIONS`
-* `EntityType` (`'orders' | 'products' | 'inventory' | 'categories' | 'customers' | 'companies' | 'shipments'`), `JobName`, `JobRunStatus` (`'RUNNING' | 'SUCCESS' | 'FAILED'`)
+* `EntityType` includes `'attributes'` and `'inventory-sources'` in addition to the original entity types
+* `JobName` includes `order-sync`, `category-sync`, `company-sync`, `customer-sync`, `product-master-sync`, `attribute-sync`, `inventory-source-sync`, and `inventory-stock-sync`
 * `AdminOverviewResponse` — `{ baseUrl, generatedAt, health: HealthStatusDto, counts: EntityCounts, schedules: ScheduledCronJobDto[], recentJobRuns: DabusJobRunDto[] }`
 * `AdminJobsResponse` — `{ schedules: ScheduledCronJobDto[]; runs: DabusJobRunDto[] }`
 * `DabusJobRunDto` — `{ id, jobName, entityType, status, recordsProcessed, startedAt, finishedAt | null, errorMessage | null }` (ISO strings)
 * `ScheduledCronJobDto` — `{ jobName, entityType, cron, description, timezone, nextRunAt | null, lastRunAt | null, registered }`
 * `HealthStatusDto` — `{ database: 'up'|'down', pgBoss: 'up'|'down', message? }`
-* `EntityCounts` — `Record<EntityType, number>`
+* `EntityCounts` — counts for all entity domains, including `attributes` and camelCase `inventorySources`
 * `RunJobResponse` — `{ queued: boolean; jobId: string | null }`
 * `EntityListResponse<T>` — `{ entityType, items: T[], total, page, pageSize }`
-* `EntityRowDtoMap` — per-entity row DTOs (`OrderRowDto`, `ProductRowDto`, `InventoryItemRowDto`, `CategoryRowDto`, `CustomerRowDto`, `CompanyRowDto`, `ShipmentRowDto`); camelCase, ISO timestamps
+* `EntityRowDtoMap` — per-entity row DTOs, including `AttributeRowDto` and `InventorySourceRowDto`; camelCase, ISO timestamps
 * `ApiErrorResponse` — `{ error: string; message?: string }` (returned with 4xx/5xx)
 * Dabus wire DTOs (snake_case): `DabusProduct`, `DabusOrder`, `DabusCategory`, `DabusCustomer`, `DabusCompany`, `DabusInventorySourceItem`, `DabusShipment`, `DabusDeltaQuery`, `OAuthTokenResponse`
 
@@ -76,7 +83,11 @@ Search endpoints accept `delta[updatedFrom]`, `delta[updatedTo]`, `delta[pageNum
 | `GET` | `/v1/commercetools/[systemCode]/shipments` | → `{ shipments: [...] }` |
 | `GET` | `/v1/commercetools/[systemCode]/categories` \| `companies` \| `customers` | → `{ categories \| companies \| customers: [...] }` |
 | `POST` | `/v1/commercetools/[systemCode]/order` \| `product` \| `category` \| `company` \| `customer` | Upsert (create or replace) — returns the document |
+| `GET` | `/v1/commercetools/[systemCode]/attributes` \| `/inventory-sources` | Search persisted attributes or inventory sources |
+| `POST` | `/v1/commercetools/[systemCode]/attribute` \| `/inventory-source` | Upsert an attribute or inventory source |
 | `GET / PUT` | `/order/[orderNumber]` \| `/product/[sku]` \| `/category/[name]` \| `/company/[name]` \| `/customer/[email]` | Fetch / partial update (`404` if missing; PUT merges the body over the stored document) |
+| `GET / PUT` | `/attribute/[code]` \| `/inventory-source/[sourceCode]` | Fetch / partial update |
+| `GET / PUT` | `/inventory-source/[sourceCode]/item/[sku]` | Fetch / update an inventory entry |
 | `POST` | `/v1/commercetools/[systemCode]/inventory-source/[sourceCode]/item` | Inventory entry upsert |
 | `POST` | `/v1/commercetools/[systemCode]/inventory-source/[sourceCode]/items` | Bulk upsert (`{ inventory_source_items: [...] }`) |
 
@@ -84,8 +95,9 @@ Errors: `{ error, message }` with `400` (validation), `404`, `500`.
 
 ### Runtime behaviour (backend)
 * `apps/web/src/instrumentation.ts` (`NEXT_RUNTIME === 'nodejs'`): runs `bootstrapDatabase()` (creates schema from `packages/db/drizzle` if `dabus_orders` is missing, seeds if empty), then `startBoss()` which stores the instance on `globalThis.__pgBoss`.
-* Cron schedules: `inventory-stock-sync` `*/15 * * * *`, `product-master-sync` `0 * * * *`, `order-sync` `*/30 * * * *`, `shipment-sync` `*/30 * * * *`. Each run bumps `updated_at` on its entity table and records a `dabus_job_runs` row.
-* Seed data: SKU `j234-wx-2015`, source `default-warehouse`, `ORDER-1001`, shipment `TRK-98765`, 4 initial `SUCCESS` job runs.
+* Cron schedules: `order-sync` `*/15 * * * *`, `category-sync` `*/30 * * * *`, `company-sync` `*/30 * * * *`, `customer-sync` `*/30 * * * *`, `product-master-sync` `0 * * * *`, `attribute-sync` `0 * * * *`, `inventory-source-sync` `*/30 * * * *`, and `inventory-stock-sync` `*/15 * * * *`.
+* Every job updates `updated_at` and records `RUNNING` → `SUCCESS`/`FAILED` in `dabus_job_runs`.
+* Seed data includes attribute `material`, inventory source `default-warehouse`, and initial `SUCCESS` rows for all eight job names.
 
 ### Files outside the strict ownership lists (logged per the handoff rule)
 * `apps/web/src/lib/**` (Dabus router/resources and admin query helpers) — backend-owned, server-only; frontend must not import it.
@@ -104,6 +116,7 @@ Errors: `{ error, message }` with `400` (validation), `404`, `500`.
 * **Entry 2 (Backend complete):** Claude Sonnet 5.5 finished Phase 1. Status → `READY FOR FRONTEND (MAI Code 2)`.
 * **Entry 3 (Frontend complete):** Dashboard implemented in `apps/web/src/components/**` + `(dashboard)/page.tsx`; client code imports types only from `@dabus-simulator/shared/types` and talks to `/api/admin/*`. No backend change requests. Status → `COMPLETE`.
 * **Entry 4 (Frontend re-check by MAI Code 2):** Audited Phase 2 against `frontend.instructions.md`, confirmed no frontend imports from DB/worker/Drizzle/`pg-boss`, and re-ran the web workspace typecheck/build. Live dashboard + all four schedules are healthy; `Run Now` was verified end to end with `product-master-sync` → `SUCCESS`.
+* **Entry 5 (Eight-domain expansion complete):** Backend and frontend ownership were completed in sequence: shared DTOs/schema/jobs first, API/admin persistence second, dashboard cards/tabs last. Status → `COMPLETE`.
 
 ## 5. Verification & Build Status
 
@@ -119,3 +132,8 @@ Errors: `{ error, message }` with `400` (validation), `404`, `500`.
 | Dashboard in browser | PASS — KPIs, 4 schedules, job history, entity tabs; **Run Now** queued `order-sync` and showed toast |
 | MAI Code 2 Phase 2 re-check (`cd apps/web && npm run typecheck && npm run build`) | PASS |
 | Live Phase 2 API flow re-check | PASS — overview reported PostgreSQL/pg-boss up and 4 schedules; `POST /api/admin/jobs/product-master-sync/run` produced `SUCCESS` with 3 records |
+| Eight-domain `npm run typecheck` (all workspaces) | PASS |
+| Eight-domain `npm run build` (all workspaces) | PASS |
+| Upgrade bootstrap on existing `db:push` database | PASS — created both new tables and seeded missing rows without recreating existing tables |
+| Expanded API smoke test | PASS — attribute POST/PUT, inventory item PUT, list aliases/timestamps, admin counts, and 8 schedules |
+| Expanded worker smoke test | PASS — manual `attribute-sync` queued and completed `SUCCESS` |

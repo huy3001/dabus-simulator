@@ -11,6 +11,8 @@ export const ENTITY_TYPES = [
   'orders',
   'products',
   'inventory',
+  'attributes',
+  'inventory-sources',
   'categories',
   'customers',
   'companies',
@@ -23,7 +25,11 @@ export const JOB_NAMES = [
   'inventory-stock-sync',
   'product-master-sync',
   'order-sync',
-  'shipment-sync',
+  'category-sync',
+  'company-sync',
+  'customer-sync',
+  'attribute-sync',
+  'inventory-source-sync',
 ] as const;
 
 export type JobName = (typeof JOB_NAMES)[number];
@@ -51,14 +57,38 @@ export const JOB_DEFINITIONS: readonly JobDefinition[] = [
   {
     jobName: 'order-sync',
     entityType: 'orders',
-    cron: '*/30 * * * *',
-    description: 'Touches orders (every 30 minutes)',
+    cron: '*/15 * * * *',
+    description: 'Touches orders (every 15 minutes)',
   },
   {
-    jobName: 'shipment-sync',
-    entityType: 'shipments',
+    jobName: 'category-sync',
+    entityType: 'categories',
     cron: '*/30 * * * *',
-    description: 'Touches shipments (every 30 minutes)',
+    description: 'Touches categories (every 30 minutes)',
+  },
+  {
+    jobName: 'company-sync',
+    entityType: 'companies',
+    cron: '*/30 * * * *',
+    description: 'Touches companies (every 30 minutes)',
+  },
+  {
+    jobName: 'customer-sync',
+    entityType: 'customers',
+    cron: '*/30 * * * *',
+    description: 'Touches customers (every 30 minutes)',
+  },
+  {
+    jobName: 'attribute-sync',
+    entityType: 'attributes',
+    cron: '0 * * * *',
+    description: 'Touches attributes (hourly)',
+  },
+  {
+    jobName: 'inventory-source-sync',
+    entityType: 'inventory-sources',
+    cron: '*/30 * * * *',
+    description: 'Touches inventory sources (every 30 minutes)',
   },
 ] as const;
 
@@ -95,7 +125,17 @@ export interface ScheduledCronJobDto {
   registered: boolean;
 }
 
-export type EntityCounts = Record<EntityType, number>;
+export interface EntityCounts {
+  orders: number;
+  products: number;
+  inventory: number;
+  attributes: number;
+  inventorySources: number;
+  categories: number;
+  customers: number;
+  companies: number;
+  shipments: number;
+}
 
 export interface HealthStatusDto {
   database: 'up' | 'down';
@@ -173,6 +213,27 @@ export interface InventoryItemRowDto extends BaseRowDto {
   status: number;
 }
 
+export interface AttributeRowDto extends BaseRowDto {
+  code: string;
+  label: string;
+  type: string;
+  options: Array<Record<string, unknown>>;
+}
+
+export interface InventorySourceRowDto extends BaseRowDto {
+  code: string;
+  name: string | null;
+  description: string | null;
+  email: string | null;
+  contactName: string | null;
+  countryId: string | null;
+  regionCode: string | null;
+  city: string | null;
+  street: string | null;
+  postcode: string | null;
+  phone: string | null;
+}
+
 export interface CategoryRowDto extends BaseRowDto {
   code: string;
   name: string | null;
@@ -205,6 +266,8 @@ export interface EntityRowDtoMap {
   orders: OrderRowDto;
   products: ProductRowDto;
   inventory: InventoryItemRowDto;
+  attributes: AttributeRowDto;
+  'inventory-sources': InventorySourceRowDto;
   categories: CategoryRowDto;
   customers: CustomerRowDto;
   companies: CompanyRowDto;
@@ -305,6 +368,27 @@ export interface DabusInventorySourceItem extends DabusTimestamps {
   source_code: string;
   quantity?: number;
   status?: number;
+}
+
+export interface DabusAttribute extends DabusTimestamps {
+  code: string;
+  label: string;
+  type: string;
+  options: Array<Record<string, unknown>>;
+}
+
+export interface DabusInventorySource extends DabusTimestamps {
+  code: string;
+  name?: string | null;
+  description?: string | null;
+  email?: string | null;
+  contact_name?: string | null;
+  country_id?: string | null;
+  region_code?: string | null;
+  city?: string | null;
+  street?: string | null;
+  postcode?: string | null;
+  phone?: string | null;
 }
 
 export interface DabusShipment extends DabusTimestamps {

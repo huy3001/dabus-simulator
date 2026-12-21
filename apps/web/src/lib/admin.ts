@@ -1,10 +1,12 @@
 import { desc, sql } from 'drizzle-orm';
 import type { PgTable } from 'drizzle-orm/pg-core';
 import {
+  dabusAttributes,
   dabusCategories,
   dabusCompanies,
   dabusCustomers,
   dabusInventoryItems,
+  dabusInventorySources,
   dabusJobRuns,
   dabusOrders,
   dabusProducts,
@@ -53,6 +55,8 @@ const TABLES = {
   orders: dabusOrders,
   products: dabusProducts,
   inventory: dabusInventoryItems,
+  attributes: dabusAttributes,
+  'inventory-sources': dabusInventorySources,
   categories: dabusCategories,
   customers: dabusCustomers,
   companies: dabusCompanies,
@@ -65,10 +69,29 @@ const countOf = async (table: PgTable): Promise<number> => {
 };
 
 export async function countEntities(): Promise<EntityCounts> {
-  const entries = await Promise.all(
-    ENTITY_TYPES.map(async (type) => [type, await countOf(TABLES[type])] as const),
-  );
-  return Object.fromEntries(entries) as EntityCounts;
+  const [orders, products, inventory, attributes, inventorySources, categories, customers, companies, shipments] =
+    await Promise.all([
+      countOf(dabusOrders),
+      countOf(dabusProducts),
+      countOf(dabusInventoryItems),
+      countOf(dabusAttributes),
+      countOf(dabusInventorySources),
+      countOf(dabusCategories),
+      countOf(dabusCustomers),
+      countOf(dabusCompanies),
+      countOf(dabusShipments),
+    ]);
+  return {
+    orders,
+    products,
+    inventory,
+    attributes,
+    inventorySources,
+    categories,
+    customers,
+    companies,
+    shipments,
+  };
 }
 
 const ts = (d: Date) => d.toISOString();
@@ -128,6 +151,47 @@ export async function listEntities<T extends EntityType>(
           sourceCode: r.sourceCode,
           quantity: r.quantity,
           status: r.status,
+          createdAt: ts(r.createdAt),
+          updatedAt: ts(r.updatedAt),
+        }));
+      case 'attributes':
+        return (
+          await db
+            .select()
+            .from(dabusAttributes)
+            .orderBy(desc(dabusAttributes.updatedAt))
+            .limit(pageSize)
+            .offset(offset)
+        ).map((r) => ({
+          id: r.id,
+          code: r.code,
+          label: r.label,
+          type: r.type,
+          options: r.optionsJson,
+          createdAt: ts(r.createdAt),
+          updatedAt: ts(r.updatedAt),
+        }));
+      case 'inventory-sources':
+        return (
+          await db
+            .select()
+            .from(dabusInventorySources)
+            .orderBy(desc(dabusInventorySources.updatedAt))
+            .limit(pageSize)
+            .offset(offset)
+        ).map((r) => ({
+          id: r.id,
+          code: r.code,
+          name: r.name,
+          description: r.description,
+          email: r.email,
+          contactName: r.contactName,
+          countryId: r.countryId,
+          regionCode: r.regionCode,
+          city: r.city,
+          street: r.street,
+          postcode: r.postcode,
+          phone: r.phone,
           createdAt: ts(r.createdAt),
           updatedAt: ts(r.updatedAt),
         }));

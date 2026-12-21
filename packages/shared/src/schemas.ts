@@ -55,9 +55,32 @@ export const inventorySourceItemsSchema = z.looseObject({
   inventory_source_items: z.array(inventorySourceItemSchema),
 });
 
+export const attributeSchema = z.looseObject({
+  code: z.string().min(1),
+  label: z.string().min(1),
+  type: z.string().min(1),
+  options: z.array(looseRecord).default([]),
+});
+
+export const inventorySourceSchema = z.looseObject({
+  code: z.string().min(1),
+  name: z.string().nullish(),
+  description: z.string().nullish(),
+  email: z.string().nullish(),
+  contact_name: z.string().nullish(),
+  country_id: z.string().nullish(),
+  region_code: z.string().nullish(),
+  city: z.string().nullish(),
+  street: z.string().nullish(),
+  postcode: z.string().nullish(),
+  phone: z.string().nullish(),
+});
+
 export type ProductInput = z.infer<typeof productSchema>;
 export type CategoryInput = z.infer<typeof categorySchema>;
 export type CustomerInput = z.infer<typeof customerSchema>;
 export type CompanyInput = z.infer<typeof companySchema>;
 export type OrderInput = z.infer<typeof orderSchema>;
 export type InventorySourceItemInput = z.infer<typeof inventorySourceItemSchema>;
+export type AttributeInput = z.infer<typeof attributeSchema>;
+export type InventorySourceInput = z.infer<typeof inventorySourceSchema>;
