@@ -7,6 +7,7 @@ import { ApiError, apiFetch, formatDateTime } from './api';
 import { EmptyState, ErrorState, Panel } from './ui';
 
 const PAGE_SIZE = 10;
+const VISIBLE_ENTITY_TYPES = ENTITY_TYPES.filter((entityType) => entityType !== 'shipments');
 
 const TAB_LABELS: Record<EntityType, string> = {
   orders: 'Orders',
@@ -71,7 +72,7 @@ export function EntityInspector({ refreshKey }: { refreshKey: number }) {
   return (
     <Panel title="Persisted Entity Inspector">
       <div role="tablist" className="mb-4 flex flex-wrap gap-1">
-        {ENTITY_TYPES.map((t) => (
+        {VISIBLE_ENTITY_TYPES.map((t) => (
           <button
             key={t}
             type="button"

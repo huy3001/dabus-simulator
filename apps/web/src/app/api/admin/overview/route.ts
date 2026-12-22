@@ -26,7 +26,7 @@ export async function GET(): Promise<NextResponse> {
   }
   const [counts, recentJobRuns, lastRuns] = await Promise.all([
     countEntities(),
-    listJobRuns(20),
+    listJobRuns(100),
     lastRunByJob(),
   ]);
   const body: AdminOverviewResponse = {

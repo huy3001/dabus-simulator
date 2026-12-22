@@ -117,6 +117,7 @@ Errors: `{ error, message }` with `400` (validation), `404`, `500`.
 * **Entry 3 (Frontend complete):** Dashboard implemented in `apps/web/src/components/**` + `(dashboard)/page.tsx`; client code imports types only from `@dabus-simulator/shared/types` and talks to `/api/admin/*`. No backend change requests. Status → `COMPLETE`.
 * **Entry 4 (Frontend re-check by MAI Code 2):** Audited Phase 2 against `frontend.instructions.md`, confirmed no frontend imports from DB/worker/Drizzle/`pg-boss`, and re-ran the web workspace typecheck/build. Live dashboard + all four schedules are healthy; `Run Now` was verified end to end with `product-master-sync` → `SUCCESS`.
 * **Entry 5 (Eight-domain expansion complete):** Backend and frontend ownership were completed in sequence: shared DTOs/schema/jobs first, API/admin persistence second, dashboard cards/tabs last. Status → `COMPLETE`.
+* **Entry 6 (Dashboard KPI and job history pagination update):** Updated KPI card containers to use a full-height flex column layout so counts align at the card bottom. Added 8-row client-side pagination to `Recent Job Executions`, raised `/api/admin/overview` recent run limit from 20 to 100, and removed the Shipments tab from `Persisted Entity Inspector`. Status → `COMPLETE`.
 
 ## 5. Verification & Build Status
 
@@ -137,3 +138,4 @@ Errors: `{ error, message }` with `400` (validation), `404`, `500`.
 | Upgrade bootstrap on existing `db:push` database | PASS — created both new tables and seeded missing rows without recreating existing tables |
 | Expanded API smoke test | PASS — attribute POST/PUT, inventory item PUT, list aliases/timestamps, admin counts, and 8 schedules |
 | Expanded worker smoke test | PASS — manual `attribute-sync` queued and completed `SUCCESS` |
+| Dashboard KPI/job pagination update | PASS — `npm run typecheck` and `npm run build` completed with zero errors |
