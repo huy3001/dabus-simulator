@@ -81,6 +81,8 @@ Search endpoints accept `delta[updatedFrom]`, `delta[updatedTo]`, `delta[pageNum
 | `GET` | `/v1/commercetools/[systemCode]/inventory-source/items` | → `{ inventorySourceItems: [...], inventory_source_items: [...] }` |
 | `GET` | `/v1/commercetools/[systemCode]/orders` | → `{ orders: [...] }` (also `?order_origin=&status=`) |
 | `GET` | `/v1/commercetools/[systemCode]/shipments` | → `{ shipments: [...] }` |
+| `POST` | `/v1/commercetools/[systemCode]/shipment` | Upsert by `track_number` and persist shipment items |
+| `GET / PUT` | `/v1/commercetools/[systemCode]/shipment/[trackingNumber]` | Fetch or update carrier, status, and items (`404 { message: 'Shipment not found' }`) |
 | `GET` | `/v1/commercetools/[systemCode]/categories` \| `companies` \| `customers` | → `{ categories \| companies \| customers: [...] }` |
 | `POST` | `/v1/commercetools/[systemCode]/order` \| `product` \| `category` \| `company` \| `customer` | Upsert (create or replace) — returns the document |
 | `GET` | `/v1/commercetools/[systemCode]/attributes` \| `/inventory-sources` | Search persisted attributes or inventory sources |
@@ -118,6 +120,7 @@ Errors: `{ error, message }` with `400` (validation), `404`, `500`.
 * **Entry 4 (Frontend re-check by MAI Code 2):** Audited Phase 2 against `frontend.instructions.md`, confirmed no frontend imports from DB/worker/Drizzle/`pg-boss`, and re-ran the web workspace typecheck/build. Live dashboard + all four schedules are healthy; `Run Now` was verified end to end with `product-master-sync` → `SUCCESS`.
 * **Entry 5 (Eight-domain expansion complete):** Backend and frontend ownership were completed in sequence: shared DTOs/schema/jobs first, API/admin persistence second, dashboard cards/tabs last. Status → `COMPLETE`.
 * **Entry 6 (Dashboard KPI and job history pagination update):** Updated KPI card containers to use a full-height flex column layout so counts align at the card bottom. Added 8-row client-side pagination to `Recent Job Executions`, raised `/api/admin/overview` recent run limit from 20 to 100, and removed the Shipments tab from `Persisted Entity Inspector`. Status → `COMPLETE`.
+* **Entry 7 (Shipment CRUD persistence):** Added `items_json` to `dabus_shipments`, full shipment create/get/update endpoints, descending shipment search, and restored the Shipments inspector tab.
 
 ## 5. Verification & Build Status
 

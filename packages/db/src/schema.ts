@@ -148,6 +148,7 @@ export const dabusShipments = pgTable(
     trackingNumber: text('tracking_number').notNull().unique(),
     carrier: text('carrier'),
     status: text('status'),
+    itemsJson: jsonb('items_json').$type<Array<Record<string, unknown>>>().notNull().default([]),
     payload: payload(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),

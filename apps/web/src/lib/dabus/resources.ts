@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, lte, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, lte, or, sql, type SQL } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import {
   dabusAttributes,
@@ -30,6 +30,8 @@ import {
   inventorySourceSchema,
   orderSchema,
   productSchema,
+  shipmentSchema,
+  shipmentUpdateSchema,
 } from '@dabus-simulator/shared';
 import { compact, type Delta } from './http';
 
@@ -534,23 +536,110 @@ export async function searchInventoryItems(d: Delta): Promise<Doc[]> {
   return rows.map(toInventoryItem);
 }
 
-// --- Shipments (search only) ----------------------------------------------
+// --- Shipments -------------------------------------------------------------
 
 const toShipment = (r: DabusShipmentRow): Doc => ({
   ...r.payload,
   ...compact({ order_number: r.orderNumber, status: r.status }),
-  carrier_code: r.payload.carrier_code ?? r.carrier ?? '',
+  carrier_code: r.carrier ?? '',
   carrier_url: r.payload.carrier_url ?? '',
   track_number: r.trackingNumber,
+  items: r.itemsJson,
   ...timestamps(r),
 });
+
+function shipmentObject(raw: unknown): Doc {
+  const body = (raw ?? {}) as Doc;
+  const order = body.order && typeof body.order === 'object' ? (body.order as Doc) : {};
+  return {
+    ...body,
+    order_number: body.order_number ?? body.orderNumber ?? order.order_number ?? order.orderNumber,
+    carrier_code: body.carrier_code ?? body.carrierCode ?? body.carrier,
+    track_number: body.track_number ?? body.tracking_number ?? body.trackingNumber,
+    items: body.items ?? body.items_json ?? body.itemsJson,
+  };
+}
+
+export async function saveShipment(raw: unknown): Promise<Doc> {
+  const {
+    order_number,
+    carrier_code,
+    carrier_url,
+    track_number,
+    status,
+    despatch_date,
+    items,
+    orderNumber,
+    carrierCode,
+    carrier,
+    tracking_number,
+    trackingNumber,
+    items_json,
+    itemsJson,
+    order,
+    created_at,
+    updated_at,
+    ...rest
+  } = shipmentSchema.parse(shipmentObject(raw));
+  const values = {
+    orderNumber: order_number ?? null,
+    trackingNumber: track_number,
+    carrier: carrier_code,
+    status: status ?? null,
+    itemsJson: items,
+    payload: {
+      ...rest,
+      ...(carrier_url != null ? { carrier_url } : {}),
+      ...(despatch_date != null ? { despatch_date } : {}),
+      ...(order != null ? { order } : {}),
+    } as Doc,
+  };
+  const [row] = await getDb()
+    .insert(dabusShipments)
+    .values(values)
+    .onConflictDoUpdate({
+      target: dabusShipments.trackingNumber,
+      set: { ...values, updatedAt: sql`now()` },
+    })
+    .returning();
+  return toShipment(row!);
+}
+
+export async function getShipment(trackingNumber: string): Promise<Doc | null> {
+  const [row] = await getDb()
+    .select()
+    .from(dabusShipments)
+    .where(eq(dabusShipments.trackingNumber, trackingNumber));
+  return row ? toShipment(row) : null;
+}
+
+export async function updateShipment(trackingNumber: string, raw: unknown): Promise<Doc | null> {
+  const body = shipmentObject(raw);
+  const parsed = shipmentUpdateSchema.parse(body);
+  const values: {
+    carrier?: string | null;
+    status?: string | null;
+    itemsJson?: Array<Record<string, unknown>>;
+    updatedAt: SQL;
+  } = { updatedAt: sql`now()` };
+  if (parsed.carrier_code !== undefined) values.carrier = parsed.carrier_code;
+  if (parsed.status !== undefined) values.status = parsed.status;
+  if (parsed.items !== undefined) values.itemsJson = parsed.items;
+
+  const [row] = await getDb()
+    .update(dabusShipments)
+    .set(values)
+    .where(eq(dabusShipments.trackingNumber, trackingNumber))
+    .returning();
+  return row ? toShipment(row) : null;
+}
 
 export async function searchShipments(d: Delta): Promise<Doc[]> {
   const rows = await getDb()
     .select()
     .from(dabusShipments)
     .where(deltaWhere(dabusShipments.updatedAt, d))
-    .orderBy(asc(dabusShipments.updatedAt), asc(dabusShipments.id))
+    .orderBy(desc(dabusShipments.updatedAt), desc(dabusShipments.id))
     .limit(d.pageSize)
     .offset(offsetOf(d));
   return rows.map(toShipment);

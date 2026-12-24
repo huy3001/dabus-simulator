@@ -76,6 +76,22 @@ export const inventorySourceSchema = z.looseObject({
   phone: z.string().nullish(),
 });
 
+export const shipmentSchema = z.looseObject({
+  order_number: z.string().nullish(),
+  carrier_code: z.string().min(1),
+  track_number: z.string().min(1),
+  carrier_url: z.string().nullish(),
+  status: z.string().nullish(),
+  despatch_date: z.string().nullish(),
+  items: z.array(looseRecord).default([]),
+});
+
+export const shipmentUpdateSchema = z.looseObject({
+  carrier_code: z.string().min(1).nullish(),
+  status: z.string().nullish(),
+  items: z.array(looseRecord).optional(),
+});
+
 export type ProductInput = z.infer<typeof productSchema>;
 export type CategoryInput = z.infer<typeof categorySchema>;
 export type CustomerInput = z.infer<typeof customerSchema>;
@@ -84,3 +100,5 @@ export type OrderInput = z.infer<typeof orderSchema>;
 export type InventorySourceItemInput = z.infer<typeof inventorySourceItemSchema>;
 export type AttributeInput = z.infer<typeof attributeSchema>;
 export type InventorySourceInput = z.infer<typeof inventorySourceSchema>;
+export type ShipmentInput = z.infer<typeof shipmentSchema>;
+export type ShipmentUpdateInput = z.infer<typeof shipmentUpdateSchema>;

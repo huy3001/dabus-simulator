@@ -145,6 +145,7 @@ export async function seedDatabase(db: Database): Promise<void> {
       trackingNumber: 'TRK-98765',
       carrier: 'dhl',
       status: 'shipped',
+      itemsJson: [{ sku: 'j234-wx-2015', qty: 1 }],
       payload: {
         carrier_code: 'dhl',
         carrier_url: 'https://www.dhl.com/track?id=TRK-98765',

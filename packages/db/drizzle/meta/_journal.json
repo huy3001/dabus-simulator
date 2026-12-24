@@ -15,6 +15,13 @@
       "when": 1797823194987,
       "tag": "0001_spooky_gressill",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798086536436,
+      "tag": "0002_brief_sentinel",
+      "breakpoints": true
     }
   ]
 }

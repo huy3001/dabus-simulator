@@ -7,7 +7,7 @@ import { ApiError, apiFetch, formatDateTime } from './api';
 import { EmptyState, ErrorState, Panel } from './ui';
 
 const PAGE_SIZE = 10;
-const VISIBLE_ENTITY_TYPES = ENTITY_TYPES.filter((entityType) => entityType !== 'shipments');
+const VISIBLE_ENTITY_TYPES = ENTITY_TYPES;
 
 const TAB_LABELS: Record<EntityType, string> = {
   orders: 'Orders',
@@ -31,7 +31,7 @@ const COLUMNS: Record<EntityType, string[]> = {
   categories: ['code', 'name', 'parentCode', 'position', 'updatedAt'],
   customers: ['email', 'firstName', 'lastName', 'identifier', 'updatedAt'],
   companies: ['name', 'identifier', 'email', 'country', 'updatedAt'],
-  shipments: ['trackingNumber', 'orderNumber', 'carrier', 'status', 'updatedAt'],
+  shipments: ['orderNumber', 'trackingNumber', 'carrier', 'status', 'updatedAt'],
 };
 
 const headerOf = (key: string) => key.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase());

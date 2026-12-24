@@ -58,6 +58,32 @@ async function createPushManagedTables(db: ReturnType<typeof getDb>): Promise<vo
     create index if not exists dabus_inventory_sources_updated_at_idx
     on dabus_inventory_sources (updated_at)
   `);
+  const [shipmentItemsColumn] = (
+    await db.execute<{ present: string | null }>(
+      sql`
+        select to_regclass('public.dabus_shipments')::text
+          || '.items_json' as present
+        where exists (
+          select 1
+          from information_schema.columns
+          where table_schema = 'public'
+            and table_name = 'dabus_shipments'
+            and column_name = 'items_json'
+        )
+      `,
+    )
+  ).rows;
+  if (!shipmentItemsColumn?.present) {
+    await db.execute(sql`
+      alter table dabus_shipments
+      add column items_json jsonb default '[]'::jsonb not null
+    `);
+    await db.execute(sql`
+      update dabus_shipments
+      set items_json = payload -> 'items'
+      where jsonb_typeof(payload -> 'items') = 'array'
+    `);
+  }
 }
 
 /**

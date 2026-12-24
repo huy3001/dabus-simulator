@@ -15,15 +15,18 @@ import {
   companies,
   customers,
   getInventoryItem,
+  getShipment,
   inventorySources,
   orders,
   products,
   saveInventoryItem,
+  saveShipment,
   searchInventoryItems,
   searchShipments,
   updateInventoryItem,
   type Doc,
   type Resource,
+  updateShipment,
 } from './resources';
 
 interface ResourceRoute {
@@ -49,9 +52,24 @@ async function dispatch(req: Request, segments: string[]): Promise<NextResponse>
   const params = new URL(req.url).searchParams;
   const [head, second, third] = segments;
 
-  // Shipments (search only)
+  // Shipments
   if (head === 'shipments' && segments.length === 1 && method === 'GET') {
     return json({ shipments: (await searchShipments(parseDelta(params))).map(out) });
+  }
+  if (head === 'shipment' && segments.length === 1 && method === 'POST') {
+    return json(out(await saveShipment(await readJsonBody(req))));
+  }
+  if (head === 'shipment' && second && segments.length === 2) {
+    const shipment =
+      method === 'GET'
+        ? await getShipment(second)
+        : method === 'PUT'
+          ? await updateShipment(second, await readJsonBody(req))
+          : null;
+    if (method === 'GET' || method === 'PUT') {
+      if (!shipment) return json({ message: 'Shipment not found' }, 404);
+      return json(out(shipment));
+    }
   }
 
   // Inventory source items
