@@ -9,6 +9,7 @@ import {
   dabusJobRuns,
   dabusOrders,
   dabusProducts,
+  dabusShipments,
   getDb,
 } from '@dabus-simulator/db';
 import { JOB_DEFINITIONS, type JobName } from '@dabus-simulator/shared';
@@ -65,6 +66,13 @@ function touchers(): Record<JobName, Touch> {
           .update(dabusInventorySources)
           .set({ updatedAt: sql`now()` })
           .returning({ id: dabusInventorySources.id })
+      ).length,
+    'shipment-sync': async () =>
+      (
+        await db
+          .update(dabusShipments)
+          .set({ updatedAt: sql`now()` })
+          .returning({ id: dabusShipments.id })
       ).length,
   };
 }

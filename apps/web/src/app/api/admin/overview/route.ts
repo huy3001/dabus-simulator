@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
-import { sql } from 'drizzle-orm';
-import { getDb } from '@dabus-simulator/db';
+import { count, sql } from 'drizzle-orm';
+import { dabusShipments, getDb } from '@dabus-simulator/db';
 import { getBoss, listSchedules } from '@dabus-simulator/worker';
 import type { AdminOverviewResponse, HealthStatusDto } from '@dabus-simulator/shared';
-import { countEntities, lastRunByJob, listJobRuns } from '@/lib/admin';
+import { countCoreEntities, lastRunByJob, listJobRuns } from '@/lib/admin';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,8 +24,9 @@ export async function GET(): Promise<NextResponse> {
   if (health.database === 'down') {
     return NextResponse.json({ error: 'Database unavailable', message: health.message }, { status: 503 });
   }
-  const [counts, recentJobRuns, lastRuns] = await Promise.all([
-    countEntities(),
+  const [counts, shipmentCount, recentJobRuns, lastRuns] = await Promise.all([
+    countCoreEntities(),
+    getDb().select({ count: count() }).from(dabusShipments),
     listJobRuns(100),
     lastRunByJob(),
   ]);
@@ -33,7 +34,10 @@ export async function GET(): Promise<NextResponse> {
     baseUrl: 'http://127.0.0.1:4000',
     generatedAt: new Date().toISOString(),
     health,
-    counts,
+    counts: {
+      ...counts,
+      shipments: shipmentCount[0]?.count ?? 0,
+    },
     schedules: await listSchedules(lastRuns),
     recentJobRuns,
   };

@@ -68,8 +68,8 @@ const countOf = async (table: PgTable): Promise<number> => {
   return row?.count ?? 0;
 };
 
-export async function countEntities(): Promise<EntityCounts> {
-  const [orders, products, inventory, attributes, inventorySources, categories, customers, companies, shipments] =
+export async function countCoreEntities(): Promise<Omit<EntityCounts, 'shipments'>> {
+  const [orders, products, inventory, attributes, inventorySources, categories, customers, companies] =
     await Promise.all([
       countOf(dabusOrders),
       countOf(dabusProducts),
@@ -79,7 +79,6 @@ export async function countEntities(): Promise<EntityCounts> {
       countOf(dabusCategories),
       countOf(dabusCustomers),
       countOf(dabusCompanies),
-      countOf(dabusShipments),
     ]);
   return {
     orders,
@@ -90,7 +89,6 @@ export async function countEntities(): Promise<EntityCounts> {
     categories,
     customers,
     companies,
-    shipments,
   };
 }
 

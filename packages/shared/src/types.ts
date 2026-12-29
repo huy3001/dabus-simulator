@@ -30,6 +30,7 @@ export const JOB_NAMES = [
   'customer-sync',
   'attribute-sync',
   'inventory-source-sync',
+  'shipment-sync',
 ] as const;
 
 export type JobName = (typeof JOB_NAMES)[number];
@@ -89,6 +90,12 @@ export const JOB_DEFINITIONS: readonly JobDefinition[] = [
     entityType: 'inventory-sources',
     cron: '*/30 * * * *',
     description: 'Touches inventory sources (every 30 minutes)',
+  },
+  {
+    jobName: 'shipment-sync',
+    entityType: 'shipments',
+    cron: '*/30 * * * *',
+    description: 'Touches shipment records (every 30 minutes)',
   },
 ] as const;
 
@@ -393,9 +400,11 @@ export interface DabusInventorySource extends DabusTimestamps {
 
 export interface DabusShipment extends DabusTimestamps {
   order_number?: string;
-  carrier_code: string;
+  carrier?: string;
+  carrier_code?: string;
   carrier_url?: string;
-  track_number: string;
+  tracking_number?: string;
+  track_number?: string;
   status?: string;
   despatch_date?: string;
   items?: unknown[];

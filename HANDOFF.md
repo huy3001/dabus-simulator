@@ -43,13 +43,13 @@ Client components should import types from `@dabus-simulator/shared/types` (no Z
 
 * Constants: `ENTITY_TYPES`, `JOB_NAMES`, `JOB_DEFINITIONS`
 * `EntityType` includes `'attributes'` and `'inventory-sources'` in addition to the original entity types
-* `JobName` includes `order-sync`, `category-sync`, `company-sync`, `customer-sync`, `product-master-sync`, `attribute-sync`, `inventory-source-sync`, and `inventory-stock-sync`
+* `JobName` includes `order-sync`, `category-sync`, `company-sync`, `customer-sync`, `product-master-sync`, `attribute-sync`, `inventory-source-sync`, `inventory-stock-sync`, and `shipment-sync`
 * `AdminOverviewResponse` — `{ baseUrl, generatedAt, health: HealthStatusDto, counts: EntityCounts, schedules: ScheduledCronJobDto[], recentJobRuns: DabusJobRunDto[] }`
 * `AdminJobsResponse` — `{ schedules: ScheduledCronJobDto[]; runs: DabusJobRunDto[] }`
 * `DabusJobRunDto` — `{ id, jobName, entityType, status, recordsProcessed, startedAt, finishedAt | null, errorMessage | null }` (ISO strings)
 * `ScheduledCronJobDto` — `{ jobName, entityType, cron, description, timezone, nextRunAt | null, lastRunAt | null, registered }`
 * `HealthStatusDto` — `{ database: 'up'|'down', pgBoss: 'up'|'down', message? }`
-* `EntityCounts` — counts for all entity domains, including `attributes` and camelCase `inventorySources`
+* `EntityCounts` — counts for all entity domains, including `attributes`, camelCase `inventorySources`, and `shipments`
 * `RunJobResponse` — `{ queued: boolean; jobId: string | null }`
 * `EntityListResponse<T>` — `{ entityType, items: T[], total, page, pageSize }`
 * `EntityRowDtoMap` — per-entity row DTOs, including `AttributeRowDto` and `InventorySourceRowDto`; camelCase, ISO timestamps
@@ -97,7 +97,7 @@ Errors: `{ error, message }` with `400` (validation), `404`, `500`.
 
 ### Runtime behaviour (backend)
 * `apps/web/src/instrumentation.ts` (`NEXT_RUNTIME === 'nodejs'`): runs `bootstrapDatabase()` (creates schema from `packages/db/drizzle` if `dabus_orders` is missing, seeds if empty), then `startBoss()` which stores the instance on `globalThis.__pgBoss`.
-* Cron schedules: `order-sync` `*/15 * * * *`, `category-sync` `*/30 * * * *`, `company-sync` `*/30 * * * *`, `customer-sync` `*/30 * * * *`, `product-master-sync` `0 * * * *`, `attribute-sync` `0 * * * *`, `inventory-source-sync` `*/30 * * * *`, and `inventory-stock-sync` `*/15 * * * *`.
+* Cron schedules: `order-sync` `*/15 * * * *`, `category-sync` `*/30 * * * *`, `company-sync` `*/30 * * * *`, `customer-sync` `*/30 * * * *`, `product-master-sync` `0 * * * *`, `attribute-sync` `0 * * * *`, `inventory-source-sync` `*/30 * * * *`, `inventory-stock-sync` `*/15 * * * *`, and `shipment-sync` `*/30 * * * *`.
 * Every job updates `updated_at` and records `RUNNING` → `SUCCESS`/`FAILED` in `dabus_job_runs`.
 * Seed data includes attribute `material`, inventory source `default-warehouse`, and initial `SUCCESS` rows for all eight job names.
 
@@ -121,6 +121,7 @@ Errors: `{ error, message }` with `400` (validation), `404`, `500`.
 * **Entry 5 (Eight-domain expansion complete):** Backend and frontend ownership were completed in sequence: shared DTOs/schema/jobs first, API/admin persistence second, dashboard cards/tabs last. Status → `COMPLETE`.
 * **Entry 6 (Dashboard KPI and job history pagination update):** Updated KPI card containers to use a full-height flex column layout so counts align at the card bottom. Added 8-row client-side pagination to `Recent Job Executions`, raised `/api/admin/overview` recent run limit from 20 to 100, and removed the Shipments tab from `Persisted Entity Inspector`. Status → `COMPLETE`.
 * **Entry 7 (Shipment CRUD persistence):** Added `items_json` to `dabus_shipments`, full shipment create/get/update endpoints, descending shipment search, and restored the Shipments inspector tab.
+* **Entry 8 (Shipment operations surfaces):** Added the Shipments KPI, overview count, ninth `shipment-sync` schedule/worker, and shipment PUT upsert behavior. Status → `COMPLETE`.
 
 ## 5. Verification & Build Status
 
@@ -142,3 +143,4 @@ Errors: `{ error, message }` with `400` (validation), `404`, `500`.
 | Expanded API smoke test | PASS — attribute POST/PUT, inventory item PUT, list aliases/timestamps, admin counts, and 8 schedules |
 | Expanded worker smoke test | PASS — manual `attribute-sync` queued and completed `SUCCESS` |
 | Dashboard KPI/job pagination update | PASS — `npm run typecheck` and `npm run build` completed with zero errors |
+| Shipment operations surfaces | PASS — `npm run typecheck` and `npm run build` completed with zero errors |

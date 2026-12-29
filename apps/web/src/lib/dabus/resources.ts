@@ -614,24 +614,15 @@ export async function getShipment(trackingNumber: string): Promise<Doc | null> {
 }
 
 export async function updateShipment(trackingNumber: string, raw: unknown): Promise<Doc | null> {
+  const existing = await getShipment(trackingNumber);
   const body = shipmentObject(raw);
   const parsed = shipmentUpdateSchema.parse(body);
-  const values: {
-    carrier?: string | null;
-    status?: string | null;
-    itemsJson?: Array<Record<string, unknown>>;
-    updatedAt: SQL;
-  } = { updatedAt: sql`now()` };
-  if (parsed.carrier_code !== undefined) values.carrier = parsed.carrier_code;
-  if (parsed.status !== undefined) values.status = parsed.status;
-  if (parsed.items !== undefined) values.itemsJson = parsed.items;
-
-  const [row] = await getDb()
-    .update(dabusShipments)
-    .set(values)
-    .where(eq(dabusShipments.trackingNumber, trackingNumber))
-    .returning();
-  return row ? toShipment(row) : null;
+  return saveShipment({
+    ...existing,
+    ...parsed,
+    order_number: body.order_number ?? existing?.order_number,
+    track_number: trackingNumber,
+  });
 }
 
 export async function searchShipments(d: Delta): Promise<Doc[]> {
