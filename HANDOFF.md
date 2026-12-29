@@ -54,6 +54,7 @@ Client components should import types from `@dabus-simulator/shared/types` (no Z
 * `EntityListResponse<T>` — `{ entityType, items: T[], total, page, pageSize }`
 * `EntityRowDtoMap` — per-entity row DTOs, including `AttributeRowDto` and `InventorySourceRowDto`; camelCase, ISO timestamps
 * `ApiErrorResponse` — `{ error: string; message?: string }` (returned with 4xx/5xx)
+* `DabusDeleteResponse` — `{ deleted: true, identifier: string }`
 * Dabus wire DTOs (snake_case): `DabusProduct`, `DabusOrder`, `DabusCategory`, `DabusCustomer`, `DabusCompany`, `DabusInventorySourceItem`, `DabusShipment`, `DabusDeltaQuery`, `OAuthTokenResponse`
 
 ### Admin Endpoints (Consumed by MAI Code 2)
@@ -90,6 +91,7 @@ Search endpoints accept `delta[updatedFrom]`, `delta[updatedTo]`, `delta[pageNum
 | `GET / PUT` | `/order/[orderNumber]` \| `/product/[sku]` \| `/category/[name]` \| `/company/[name]` \| `/customer/[email]` | Fetch / partial update (`404` if missing; PUT merges the body over the stored document) |
 | `GET / PUT` | `/attribute/[code]` \| `/inventory-source/[sourceCode]` | Fetch / partial update |
 | `GET / PUT` | `/inventory-source/[sourceCode]/item/[sku]` | Fetch / update an inventory entry |
+| `DELETE` | `/v1/commercetools/[systemCode]/product/[sku]` \| `/category/[name]` \| `/company/[name]` \| `/customer/[email]` \| `/inventory-source/[sourceCode]` \| `/inventory-source/[sourceCode]/item/[sku]` \| `/order/[orderNumber]` | Delete persisted Dabus records (`200 { deleted: true, identifier }`, `404 { message: 'Resource not found' }`) |
 | `POST` | `/v1/commercetools/[systemCode]/inventory-source/[sourceCode]/item` | Inventory entry upsert |
 | `POST` | `/v1/commercetools/[systemCode]/inventory-source/[sourceCode]/items` | Bulk upsert (`{ inventory_source_items: [...] }`) |
 
@@ -122,6 +124,7 @@ Errors: `{ error, message }` with `400` (validation), `404`, `500`.
 * **Entry 6 (Dashboard KPI and job history pagination update):** Updated KPI card containers to use a full-height flex column layout so counts align at the card bottom. Added 8-row client-side pagination to `Recent Job Executions`, raised `/api/admin/overview` recent run limit from 20 to 100, and removed the Shipments tab from `Persisted Entity Inspector`. Status → `COMPLETE`.
 * **Entry 7 (Shipment CRUD persistence):** Added `items_json` to `dabus_shipments`, full shipment create/get/update endpoints, descending shipment search, and restored the Shipments inspector tab.
 * **Entry 8 (Shipment operations surfaces):** Added the Shipments KPI, overview count, ninth `shipment-sync` schedule/worker, and shipment PUT upsert behavior. Status → `COMPLETE`.
+* **Entry 9 (Dabus deletion support):** Added DELETE handlers for products, categories, companies, customers, inventory sources/items, and orders, including alternate identifier lookups and exact success/not-found payloads.
 
 ## 5. Verification & Build Status
 
@@ -144,3 +147,4 @@ Errors: `{ error, message }` with `400` (validation), `404`, `500`.
 | Expanded worker smoke test | PASS — manual `attribute-sync` queued and completed `SUCCESS` |
 | Dashboard KPI/job pagination update | PASS — `npm run typecheck` and `npm run build` completed with zero errors |
 | Shipment operations surfaces | PASS — `npm run typecheck` and `npm run build` completed with zero errors |
+| Dabus DELETE handlers | PASS — all-workspace `npm run typecheck` and `npm run build` completed with zero errors |

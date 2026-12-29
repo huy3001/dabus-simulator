@@ -14,6 +14,7 @@ import {
   categories,
   companies,
   customers,
+  deleteInventoryItem,
   getInventoryItem,
   getShipment,
   inventorySources,
@@ -46,6 +47,11 @@ const RESOURCES: ResourceRoute[] = [
 ];
 
 const out = (doc: Doc) => withCamelAliases(doc);
+
+const deletionResult = (identifier: string, deleted: boolean): NextResponse =>
+  deleted
+    ? json({ deleted: true, identifier })
+    : json({ message: 'Resource not found' }, 404);
 
 async function dispatch(req: Request, segments: string[]): Promise<NextResponse> {
   const method = req.method.toUpperCase();
@@ -85,9 +91,12 @@ async function dispatch(req: Request, segments: string[]): Promise<NextResponse>
       second &&
       third === 'item' &&
       segments.length === 4 &&
-      (method === 'GET' || method === 'PUT')
+      (method === 'GET' || method === 'PUT' || method === 'DELETE')
     ) {
       const sku = segments[3]!;
+      if (method === 'DELETE') {
+        return deletionResult(sku, await deleteInventoryItem(second, sku));
+      }
       const item =
         method === 'GET'
           ? await getInventoryItem(second, sku)
@@ -111,6 +120,9 @@ async function dispatch(req: Request, segments: string[]): Promise<NextResponse>
     return json(out(await inventorySources.create(await readJsonBody(req))));
   }
   if (head === 'inventory-source' && second && segments.length === 2) {
+    if (method === 'DELETE') {
+      return deletionResult(second, await inventorySources.remove!(second));
+    }
     if (method === 'GET' || method === 'PUT') {
       const item =
         method === 'GET'
@@ -140,6 +152,9 @@ async function dispatch(req: Request, segments: string[]): Promise<NextResponse>
         const doc = await resource.update(second, await readJsonBody(req));
         if (!doc) throw notFound(label);
         return json(out(doc));
+      }
+      if (method === 'DELETE' && resource.remove) {
+        return deletionResult(second, await resource.remove(second));
       }
     }
   }

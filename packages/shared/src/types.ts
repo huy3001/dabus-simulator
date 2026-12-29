@@ -291,6 +291,11 @@ export interface OAuthTokenResponse {
   expires_in: number;
 }
 
+export interface DabusDeleteResponse {
+  deleted: true;
+  identifier: string;
+}
+
 export interface DabusTimestamps {
   created_at?: string;
   updated_at?: string;

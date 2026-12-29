@@ -9,4 +9,4 @@ async function handler(req: Request, ctx: Ctx) {
   return handleDabus(req, path);
 }
 
-export { handler as GET, handler as POST, handler as PUT };
+export { handler as GET, handler as POST, handler as PUT, handler as DELETE };

@@ -43,6 +43,7 @@ export interface Resource {
   get(key: string): Promise<Doc | null>;
   create(body: unknown): Promise<Doc>;
   update(key: string, body: unknown): Promise<Doc | null>;
+  remove?(key: string): Promise<boolean>;
 }
 
 const iso = (d: Date) => d.toISOString();
@@ -110,6 +111,13 @@ export const products: Resource = {
   async update(sku, body) {
     const existing = await products.get(sku);
     return existing ? saveProduct({ ...existing, ...(body as Doc), sku }) : null;
+  },
+  async remove(sku) {
+    const rows = await getDb()
+      .delete(dabusProducts)
+      .where(eq(dabusProducts.sku, sku))
+      .returning({ id: dabusProducts.id });
+    return rows.length > 0;
   },
 };
 
@@ -194,6 +202,13 @@ export const orders: Resource = {
     const existing = await orders.get(orderNumber);
     return existing ? saveOrder({ ...existing, ...(body as Doc), order_number: orderNumber }) : null;
   },
+  async remove(orderNumber) {
+    const rows = await getDb()
+      .delete(dabusOrders)
+      .where(eq(dabusOrders.orderNumber, orderNumber))
+      .returning({ id: dabusOrders.id });
+    return rows.length > 0;
+  },
 };
 
 // --- Categories ------------------------------------------------------------
@@ -252,6 +267,13 @@ export const categories: Resource = {
     if (!existing) return null;
     return saveCategory({ ...toCategory(existing), ...(body as Doc), code: existing.code });
   },
+  async remove(name) {
+    const rows = await getDb()
+      .delete(dabusCategories)
+      .where(or(eq(dabusCategories.name, name), eq(dabusCategories.code, name)))
+      .returning({ id: dabusCategories.id });
+    return rows.length > 0;
+  },
 };
 
 // --- Companies -------------------------------------------------------------
@@ -298,6 +320,13 @@ export const companies: Resource = {
   async update(name, body) {
     const existing = await companies.get(name);
     return existing ? saveCompany({ ...existing, ...(body as Doc), name }) : null;
+  },
+  async remove(name) {
+    const rows = await getDb()
+      .delete(dabusCompanies)
+      .where(or(eq(dabusCompanies.identifier, name), eq(dabusCompanies.name, name)))
+      .returning({ id: dabusCompanies.id });
+    return rows.length > 0;
   },
 };
 
@@ -346,6 +375,13 @@ export const customers: Resource = {
   async update(email, body) {
     const existing = await customers.get(email);
     return existing ? saveCustomer({ ...existing, ...(body as Doc), email }) : null;
+  },
+  async remove(email) {
+    const rows = await getDb()
+      .delete(dabusCustomers)
+      .where(or(eq(dabusCustomers.email, email), eq(dabusCustomers.identifier, email)))
+      .returning({ id: dabusCustomers.id });
+    return rows.length > 0;
   },
 };
 
@@ -472,6 +508,13 @@ export const inventorySources: Resource = {
     const existing = await inventorySources.get(code);
     return existing ? saveInventorySource({ ...existing, ...(body as Doc), code }) : null;
   },
+  async remove(code) {
+    const rows = await getDb()
+      .delete(dabusInventorySources)
+      .where(eq(dabusInventorySources.code, code))
+      .returning({ id: dabusInventorySources.id });
+    return rows.length > 0;
+  },
 };
 
 // --- Inventory source items -----------------------------------------------
@@ -523,6 +566,14 @@ export async function updateInventoryItem(
   return existing
     ? saveInventoryItem(sourceCode, { ...existing, ...(raw as Doc), sku, source_code: sourceCode })
     : null;
+}
+
+export async function deleteInventoryItem(sourceCode: string, sku: string): Promise<boolean> {
+  const rows = await getDb()
+    .delete(dabusInventoryItems)
+    .where(and(eq(dabusInventoryItems.sourceCode, sourceCode), eq(dabusInventoryItems.sku, sku)))
+    .returning({ id: dabusInventoryItems.id });
+  return rows.length > 0;
 }
 
 export async function searchInventoryItems(d: Delta): Promise<Doc[]> {
