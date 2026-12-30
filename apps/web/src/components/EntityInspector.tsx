@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import type { EntityListResponse, EntityType } from '@dabus-simulator/shared/types';
 import { ENTITY_TYPES } from '@dabus-simulator/shared/types';
 import { ApiError, apiFetch, formatDateTime } from './api';
@@ -30,13 +30,44 @@ const COLUMNS: Record<EntityType, string[]> = {
   'inventory-sources': ['code', 'name', 'email', 'contactName', 'countryId', 'city', 'updatedAt'],
   categories: ['code', 'name', 'parentCode', 'position', 'updatedAt'],
   customers: ['email', 'firstName', 'lastName', 'identifier', 'updatedAt'],
-  companies: ['name', 'identifier', 'email', 'country', 'updatedAt'],
+  companies: ['name', 'identifier', 'email', 'country', 'status', 'associates', 'updatedAt'],
   shipments: ['orderNumber', 'trackingNumber', 'carrier', 'status', 'updatedAt'],
 };
 
 const headerOf = (key: string) => key.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase());
 
-function cell(key: string, value: unknown): string {
+function associatesCell(value: unknown): ReactNode {
+  const associates = Array.isArray(value)
+    ? value.filter(
+        (associate): associate is { email: string; roles: string[] } =>
+          typeof associate === 'object' &&
+          associate !== null &&
+          typeof (associate as { email?: unknown }).email === 'string' &&
+          Array.isArray((associate as { roles?: unknown }).roles) &&
+          (associate as { roles: unknown[] }).roles.every((role) => typeof role === 'string'),
+      )
+    : [];
+
+  return (
+    <div className="flex min-w-56 flex-wrap items-center gap-1.5">
+      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
+        {associates.length}
+      </span>
+      {associates.map((associate, index) => (
+        <span
+          key={`${associate.email}-${index}`}
+          className="rounded-full bg-sky-50 px-2 py-0.5 text-xs text-sky-800"
+        >
+          {associate.email}
+          {associate.roles.length > 0 ? ` (${associate.roles.join(', ')})` : ''}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function cell(key: string, value: unknown): ReactNode {
+  if (key === 'associates') return associatesCell(value);
   if (value === null || value === undefined || value === '') return '—';
   if (key.endsWith('At') && typeof value === 'string') return formatDateTime(value);
   if (typeof value === 'object') return JSON.stringify(value);

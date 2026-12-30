@@ -135,6 +135,8 @@ export const dabusCompanies = pgTable('dabus_companies', {
   name: text('name').notNull().unique(),
   email: text('email'),
   country: text('country'),
+  status: text('status').notNull().default('Active'),
+  associatesJson: text('associates_json').notNull().default('[]'),
   payload: payload(),
   createdAt: createdAt(),
   updatedAt: updatedAt(),

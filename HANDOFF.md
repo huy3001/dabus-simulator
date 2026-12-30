@@ -53,9 +53,11 @@ Client components should import types from `@dabus-simulator/shared/types` (no Z
 * `RunJobResponse` — `{ queued: boolean; jobId: string | null }`
 * `EntityListResponse<T>` — `{ entityType, items: T[], total, page, pageSize }`
 * `EntityRowDtoMap` — per-entity row DTOs, including `AttributeRowDto` and `InventorySourceRowDto`; camelCase, ISO timestamps
+* `CompanyRowDto` — includes company `status` and parsed B2B `associates` (`email`, `customer_id`, `roles`)
 * `ApiErrorResponse` — `{ error: string; message?: string }` (returned with 4xx/5xx)
 * `DabusDeleteResponse` — `{ deleted: true, identifier: string }`
 * Dabus wire DTOs (snake_case): `DabusProduct`, `DabusOrder`, `DabusCategory`, `DabusCustomer`, `DabusCompany`, `DabusInventorySourceItem`, `DabusShipment`, `DabusDeltaQuery`, `OAuthTokenResponse`
+* Company wire payloads persist and return `status` and `associates` for `POST /company`, `PUT /company/[name]`, and `GET /companies`.
 
 ### Admin Endpoints (Consumed by MAI Code 2)
 
@@ -98,7 +100,7 @@ Search endpoints accept `delta[updatedFrom]`, `delta[updatedTo]`, `delta[pageNum
 Errors: `{ error, message }` with `400` (validation), `404`, `500`.
 
 ### Runtime behaviour (backend)
-* `apps/web/src/instrumentation.ts` (`NEXT_RUNTIME === 'nodejs'`): runs `bootstrapDatabase()` (creates schema from `packages/db/drizzle` if `dabus_orders` is missing, seeds if empty), then `startBoss()` which stores the instance on `globalThis.__pgBoss`.
+* `apps/web/src/instrumentation.ts` (`NEXT_RUNTIME === 'nodejs'`): runs `bootstrapDatabase()` (creates/applies schema upgrades, including push-managed company columns, seeds if empty), then `startBoss()` which stores the instance on `globalThis.__pgBoss`.
 * Cron schedules: `order-sync` `*/15 * * * *`, `category-sync` `*/30 * * * *`, `company-sync` `*/30 * * * *`, `customer-sync` `*/30 * * * *`, `product-master-sync` `0 * * * *`, `attribute-sync` `0 * * * *`, `inventory-source-sync` `*/30 * * * *`, `inventory-stock-sync` `*/15 * * * *`, and `shipment-sync` `*/30 * * * *`.
 * Every job updates `updated_at` and records `RUNNING` → `SUCCESS`/`FAILED` in `dabus_job_runs`.
 * Seed data includes attribute `material`, inventory source `default-warehouse`, and initial `SUCCESS` rows for all eight job names.
@@ -125,6 +127,7 @@ Errors: `{ error, message }` with `400` (validation), `404`, `500`.
 * **Entry 7 (Shipment CRUD persistence):** Added `items_json` to `dabus_shipments`, full shipment create/get/update endpoints, descending shipment search, and restored the Shipments inspector tab.
 * **Entry 8 (Shipment operations surfaces):** Added the Shipments KPI, overview count, ninth `shipment-sync` schedule/worker, and shipment PUT upsert behavior. Status → `COMPLETE`.
 * **Entry 9 (Dabus deletion support):** Added DELETE handlers for products, categories, companies, customers, inventory sources/items, and orders, including alternate identifier lookups and exact success/not-found payloads.
+* **Entry 10 (Company associates persistence):** Added startup-managed `dabus_companies.status` and `associates_json`, validated company API round-tripping, parsed admin DTOs, and associate count/role badges in the Companies inspector.
 
 ## 5. Verification & Build Status
 
@@ -148,3 +151,4 @@ Errors: `{ error, message }` with `400` (validation), `404`, `500`.
 | Dashboard KPI/job pagination update | PASS — `npm run typecheck` and `npm run build` completed with zero errors |
 | Shipment operations surfaces | PASS — `npm run typecheck` and `npm run build` completed with zero errors |
 | Dabus DELETE handlers | PASS — all-workspace `npm run typecheck` and `npm run build` completed with zero errors |
+| Company associates persistence | PASS — `npm run db:push`, all-workspace `npm run typecheck`, `npm run build`, and fresh-standalone company POST/PUT/list/admin smoke test |

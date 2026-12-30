@@ -97,6 +97,14 @@ export async function seedDatabase(db: Database): Promise<void> {
       name: 'Acme Corp',
       email: 'info@acme.example',
       country: 'NL',
+      status: 'Active',
+      associatesJson: JSON.stringify([
+        {
+          email: 'jane.doe@acme.example',
+          customer_id: 'cust-1001',
+          roles: ['admin', 'buyer'],
+        },
+      ]),
       payload: {
         admin_user_email: 'jane.doe@acme.example',
         user_emails: ['jane.doe@acme.example'],

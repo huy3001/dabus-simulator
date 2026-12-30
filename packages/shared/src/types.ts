@@ -255,11 +255,19 @@ export interface CustomerRowDto extends BaseRowDto {
   lastName: string | null;
 }
 
+export interface DabusCompanyAssociate {
+  email: string;
+  customer_id: string;
+  roles: string[];
+}
+
 export interface CompanyRowDto extends BaseRowDto {
   identifier: string | null;
   name: string;
   email: string | null;
   country: string | null;
+  status: string;
+  associates: DabusCompanyAssociate[];
 }
 
 export interface ShipmentRowDto extends BaseRowDto {
@@ -339,6 +347,8 @@ export interface DabusCompany extends DabusTimestamps {
   identifier?: string | null;
   name: string;
   email?: string | null;
+  status: string;
+  associates: DabusCompanyAssociate[];
   admin_user_email?: string | null;
   user_emails?: string[];
   city?: string;

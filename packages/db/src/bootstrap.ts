@@ -84,6 +84,39 @@ async function createPushManagedTables(db: ReturnType<typeof getDb>): Promise<vo
       where jsonb_typeof(payload -> 'items') = 'array'
     `);
   }
+
+  const companyColumns = await db.execute<{ column_name: string }>(sql`
+    select column_name
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'dabus_companies'
+      and column_name in ('status', 'associates_json')
+  `);
+  const existingCompanyColumns = new Set(companyColumns.rows.map((row) => row.column_name));
+  if (!existingCompanyColumns.has('status')) {
+    await db.execute(sql`
+      alter table dabus_companies
+      add column status text default 'Active' not null
+    `);
+    await db.execute(sql`
+      update dabus_companies
+      set status = coalesce(nullif(payload ->> 'status', ''), 'Active')
+    `);
+  }
+  if (!existingCompanyColumns.has('associates_json')) {
+    await db.execute(sql`
+      alter table dabus_companies
+      add column associates_json text default '[]' not null
+    `);
+    await db.execute(sql`
+      update dabus_companies
+      set associates_json = case
+        when jsonb_typeof(payload -> 'associates') = 'array'
+          then (payload -> 'associates')::text
+        else '[]'
+      end
+    `);
+  }
 }
 
 /**
@@ -111,8 +144,8 @@ export async function bootstrapDatabase(): Promise<{ migrated: boolean; seeded: 
       )
     ).rows;
     migrated = !attributeTable?.present;
-    await createPushManagedTables(db);
   }
+  await createPushManagedTables(db);
 
   const [{ count: products } = { count: 0 }] = await db
     .select({ count: sql<number>`count(*)::int` })

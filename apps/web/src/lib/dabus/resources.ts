@@ -24,6 +24,7 @@ import {
 import {
   attributeSchema,
   categorySchema,
+  companyAssociatesSchema,
   companySchema,
   customerSchema,
   inventorySourceItemSchema,
@@ -280,17 +281,27 @@ export const categories: Resource = {
 
 const toCompany = (r: DabusCompanyRow): Doc => ({
   ...r.payload,
-  ...compact({ identifier: r.identifier, name: r.name, email: r.email, country: r.country }),
+  ...compact({
+    identifier: r.identifier,
+    name: r.name,
+    email: r.email,
+    country: r.country,
+    status: r.status,
+  }),
+  associates: companyAssociatesSchema.parse(JSON.parse(r.associatesJson)),
   ...timestamps(r),
 });
 
 async function saveCompany(raw: unknown): Promise<Doc> {
-  const { name, identifier, email, country, created_at, updated_at, ...rest } = companySchema.parse(raw);
+  const { name, identifier, email, country, status, associates, created_at, updated_at, ...rest } =
+    companySchema.parse(raw);
   const values = {
     name,
     identifier: identifier ?? null,
     email: email ?? null,
     country: country ?? null,
+    status,
+    associatesJson: JSON.stringify(associates),
     payload: rest as Doc,
   };
   const [row] = await getDb()

@@ -26,11 +26,21 @@ export const customerSchema = z.looseObject({
   identifier: z.string().optional(),
 });
 
+export const companyAssociateSchema = z.looseObject({
+  email: z.string().min(1),
+  customer_id: z.string().min(1),
+  roles: z.array(z.string().min(1)),
+});
+
+export const companyAssociatesSchema = z.array(companyAssociateSchema);
+
 export const companySchema = z.looseObject({
   name: z.string().min(1),
   identifier: z.string().nullish(),
   email: z.string().nullish(),
   country: z.string().nullish(),
+  status: z.string().min(1).default('Active'),
+  associates: companyAssociatesSchema.default([]),
 });
 
 export const orderSchema = z.looseObject({
@@ -95,6 +105,7 @@ export const shipmentUpdateSchema = z.looseObject({
 export type ProductInput = z.infer<typeof productSchema>;
 export type CategoryInput = z.infer<typeof categorySchema>;
 export type CustomerInput = z.infer<typeof customerSchema>;
+export type CompanyAssociateInput = z.infer<typeof companyAssociateSchema>;
 export type CompanyInput = z.infer<typeof companySchema>;
 export type OrderInput = z.infer<typeof orderSchema>;
 export type InventorySourceItemInput = z.infer<typeof inventorySourceItemSchema>;

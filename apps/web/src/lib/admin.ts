@@ -16,6 +16,7 @@ import {
 } from '@dabus-simulator/db';
 import {
   ENTITY_TYPES,
+  companyAssociatesSchema,
   type DabusJobRunDto,
   type EntityCounts,
   type EntityRowDtoMap,
@@ -226,6 +227,8 @@ export async function listEntities<T extends EntityType>(
           name: r.name,
           email: r.email,
           country: r.country,
+          status: r.status,
+          associates: companyAssociatesSchema.parse(JSON.parse(r.associatesJson)),
           createdAt: ts(r.createdAt),
           updatedAt: ts(r.updatedAt),
         }));
